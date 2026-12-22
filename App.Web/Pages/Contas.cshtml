@@ -1,0 +1,77 @@
+@page "/contas"
+@model App.Web.Pages.ContasModel
+@{
+    ViewData["Title"] = "Contas";
+}
+
+<div class="page-header">
+    <div class="page-title-group">
+        <h1>Contas</h1>
+    </div>
+    <div class="header-actions">
+        <span class="total-pill num" id="totalContas" hidden>
+            <span>Total</span>
+            <strong id="totalContasValor"></strong>
+        </span>
+        <button type="button" class="btn btn-primary" id="btnNova">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>Nova conta</span>
+        </button>
+    </div>
+</div>
+
+<div id="alertas"></div>
+
+<div class="card loading-state" id="carregando">
+    <span class="spinner"></span>
+    <span>Carregando contas...</span>
+</div>
+
+<div class="card empty-state" id="vazio" hidden>
+    <p>Nenhuma conta cadastrada ainda.</p>
+    <button type="button" class="btn btn-primary btn-small" id="btnPrimeiraConta">Cadastrar primeira conta</button>
+</div>
+
+<div class="accounts-manage-grid" id="listaContas" hidden></div>
+
+<div class="modal-backdrop sheet-backdrop" id="modalConta" role="dialog" aria-modal="true" aria-labelledby="tituloModalConta" hidden>
+    <div class="modal-dialog" tabindex="-1">
+        <div class="sheet-head">
+            <h2 id="tituloModalConta">Nova conta</h2>
+            <button type="button" class="row-icon-btn" data-fechar-modal aria-label="Fechar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+            </button>
+        </div>
+
+        <div id="alertasModal"></div>
+
+        <form id="formConta" class="form-stack" novalidate>
+            <label class="field">
+                <span>Nome da conta</span>
+                <input type="text" id="descricao" maxlength="150" required placeholder="Ex.: Conta Corrente, Poupança, Carteira" />
+            </label>
+
+            <label class="field">
+                <span>Saldo inicial (R$)</span>
+                <input type="number" class="input-amount num" id="saldoInicial" step="0.01" min="-9999999999.99" max="9999999999.99" />
+                <span class="field-hint">Saldo disponível antes dos lançamentos</span>
+            </label>
+
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" data-fechar-modal>Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="btnSalvar">Cadastrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts
+{
+    <script src="~/js/pages/contas.js" asp-append-version="true"></script>
+}

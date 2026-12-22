@@ -1,0 +1,84 @@
+@page "/categorias"
+@model App.Web.Pages.CategoriasModel
+@{
+    ViewData["Title"] = "Categorias";
+}
+
+<div class="narrow-wrap">
+    <div class="page-header">
+        <div class="page-title-group">
+            <h1>Categorias</h1>
+        </div>
+        <div class="header-actions">
+            <button type="button" class="btn btn-primary" id="btnNova">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                <span>Nova categoria</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="alertas"></div>
+
+    <div class="toolbar-bar">
+        <div class="filter-pills" role="tablist" aria-label="Filtrar categorias por natureza">
+            <button type="button" class="filter-pill active" data-filtro-tipo="ALL">Todas (<span data-contagem="ALL">0</span>)</button>
+            <button type="button" class="filter-pill" data-filtro-tipo="R">Receitas (<span data-contagem="R">0</span>)</button>
+            <button type="button" class="filter-pill" data-filtro-tipo="D">Despesas (<span data-contagem="D">0</span>)</button>
+            <button type="button" class="filter-pill" data-filtro-tipo="A">Ambos (<span data-contagem="A">0</span>)</button>
+        </div>
+    </div>
+
+    <div class="card card-flush">
+        <div class="loading-state" id="carregando">
+            <span class="spinner"></span>
+            <span>Carregando categorias...</span>
+        </div>
+        <p class="empty-inline" id="vazio" hidden>Nenhuma categoria encontrada.</p>
+        <div class="feed-list" id="listaCategorias"></div>
+    </div>
+</div>
+
+<div class="modal-backdrop sheet-backdrop" id="modalCategoria" role="dialog" aria-modal="true" aria-labelledby="tituloModalCategoria" hidden>
+    <div class="modal-dialog" tabindex="-1">
+        <div class="sheet-head">
+            <h2 id="tituloModalCategoria">Nova categoria</h2>
+            <button type="button" class="row-icon-btn" data-fechar-modal aria-label="Fechar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+            </button>
+        </div>
+
+        <div id="alertasModal"></div>
+
+        <form id="formCategoria" class="form-stack" novalidate>
+            <label class="field">
+                <span>Nome</span>
+                <input type="text" id="descricao" maxlength="150" required placeholder="Ex.: Alimentação, Salário, Moradia" />
+            </label>
+
+            <div class="field">
+                <span>Tipo</span>
+                <div class="segmented segmented-3" role="radiogroup" aria-label="Natureza permitida">
+                    <button type="button" role="radio" data-tipo="A">Ambos</button>
+                    <button type="button" role="radio" data-tipo="R">Receita</button>
+                    <button type="button" role="radio" data-tipo="D">Despesa</button>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" data-fechar-modal>Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="btnSalvar">Cadastrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts
+{
+    <script src="~/js/pages/categorias.js" asp-append-version="true"></script>
+}

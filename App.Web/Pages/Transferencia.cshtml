@@ -1,0 +1,116 @@
+@page "/transferencia"
+@model App.Web.Pages.TransferenciaModel
+@{
+    ViewData["Title"] = "Transferir";
+}
+
+<div class="transfer-wrap">
+    <div class="page-header">
+        <div class="page-title-group">
+            <h1>Transferir</h1>
+            <p class="subtitle">Movimente valores entre suas contas</p>
+        </div>
+    </div>
+
+    <div id="alertas"></div>
+
+    <div class="card loading-state" id="carregando">
+        <span class="spinner"></span>
+        <span>Carregando contas...</span>
+    </div>
+
+    <div class="card empty-state" id="poucasContas" hidden>
+        <p>Cadastre ao menos duas contas para realizar transferências.</p>
+        <a href="/contas" class="btn btn-primary btn-small">Ir para contas</a>
+    </div>
+
+    <div class="card" id="cartaoTransferencia" hidden>
+        <form id="formTransferencia" class="form-stack" novalidate>
+            <div class="transfer-route">
+                <label class="field">
+                    <span>De</span>
+                    <select id="contaOrigemId" required></select>
+                </label>
+
+                <div class="swap-row">
+                    <button type="button" class="swap-circle-btn" id="btnInverter" title="Inverter origem e destino" aria-label="Inverter origem e destino">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M7 16V4m0 0L3 8m4-4l4 4" />
+                            <path d="M17 8v12m0 0l4-4m-4 4l-4-4" />
+                        </svg>
+                    </button>
+                </div>
+
+                <label class="field">
+                    <span>Para</span>
+                    <select id="contaDestinoId" required></select>
+                </label>
+            </div>
+
+            <label class="field">
+                <span>Valor (R$)</span>
+                <input type="number" class="input-amount num" id="valor" step="0.01" min="0.01" max="9999999999.99" required placeholder="0,00" />
+            </label>
+
+            <div class="impact-strip" id="impacto" hidden>
+                <div class="impact-item">
+                    <span class="impact-name" id="impactoOrigemNome"></span>
+                    <span class="impact-values num">
+                        <span class="muted" id="impactoOrigemAtual"></span>
+                        <span class="muted">→</span>
+                        <span id="impactoOrigemDepois"></span>
+                    </span>
+                </div>
+
+                <div class="impact-item">
+                    <span class="impact-name" id="impactoDestinoNome"></span>
+                    <span class="impact-values num">
+                        <span class="muted" id="impactoDestinoAtual"></span>
+                        <span class="muted">→</span>
+                        <span class="positive" id="impactoDestinoDepois"></span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="alert alert-warning" id="avisoNegativo" style="margin-bottom: 0;" hidden>
+                <span id="avisoNegativoTexto"></span>
+            </div>
+
+            <button type="button" class="details-toggle" id="btnDetalhes" aria-expanded="false" aria-controls="detalhes">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polyline class="seta-abrir" points="6 9 12 15 18 9" />
+                    <polyline class="seta-fechar" points="18 15 12 9 6 15" hidden />
+                </svg>
+                <span id="rotuloDetalhes">Mais opções (descrição, categoria, data)</span>
+            </button>
+
+            <div class="form-stack" id="detalhes" hidden>
+                <label class="field">
+                    <span>Descrição</span>
+                    <input type="text" id="descricao" maxlength="340" value="Transferência entre contas" placeholder="Ex.: Aplicação em reserva" />
+                </label>
+
+                <div class="form-row-2">
+                    <label class="field">
+                        <span>Categoria</span>
+                        <select id="categoriaId">
+                            <option value="">Automática</option>
+                        </select>
+                    </label>
+
+                    <label class="field">
+                        <span>Data e hora</span>
+                        <input type="datetime-local" id="dataTransacao" />
+                    </label>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full btn-lg" id="btnTransferir">Confirmar transferência</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts
+{
+    <script src="~/js/pages/transferencia.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,23 @@
+# Bloco de referência no /opt/stack/infra/Caddyfile da VPS.
+# Mesmo domínio do app Java: só troca os upstreams (financeiro-api/financeiro-web -> norte-finance-*).
+financeiro.enzoallebrand.dev.br {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), microphone=(), camera=()"
+	}
+
+	# /api/* -> API (.NET), sem o prefixo /api. O header_up garante o IP real do cliente para o rate limit.
+	handle_path /api/* {
+		reverse_proxy norte-finance-api:8080 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	handle {
+		reverse_proxy norte-finance-web:8080
+	}
+}

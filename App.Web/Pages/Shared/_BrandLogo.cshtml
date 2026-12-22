@@ -1,0 +1,11 @@
+@model string
+@* Marca "Norte" (mesmo SVG do app Angular). Model: "md" (topbar) ou "lg" (tela de acesso). *@
+<span class="brand-inline @(Model == "lg" ? "brand-lg" : "")">
+    <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+            <rect x="7.5" y="15" width="7" height="9.5" rx="2.5" fill="currentColor" fill-opacity="0.5" />
+            <rect x="17.5" y="7.5" width="7" height="17" rx="2.5" fill="currentColor" />
+        </svg>
+    </span>
+    <span class="brand-name">Norte</span>
+</span>

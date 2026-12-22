@@ -1,0 +1,23 @@
+@* Layout da tela de acesso (entrar/criar conta): sem navegação, só o botão de tema no canto. *@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>@ViewData["Title"] · Norte — Finanças Pessoais</title>
+    <script src="~/js/core/tema-inicial.js" asp-append-version="true"></script>
+    <partial name="_Css" />
+</head>
+<body>
+<div class="auth-theme-toggle">
+    <partial name="_BotaoTema" />
+</div>
+
+<main class="container container-auth">
+    @RenderBody()
+</main>
+
+<partial name="_JavaScripts" />
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,17 @@
+@* Scripts de todas as páginas, nesta ordem: config -> biblioteca -> core (cookies, requester, functions) ->
+   services (um por controller da API). Script de página vai na seção "Scripts" da própria página. *@
+@inject IConfiguration Configuration
+<script src="~/js/core/config.js" asp-append-version="true" data-api-base="@Configuration["ApiBaseUrl"]"></script>
+
+<script src="~/lib/jquery/jquery.min.js"></script>
+
+<script src="~/js/core/cookies.js" asp-append-version="true"></script>
+<script src="~/js/core/requester.js" asp-append-version="true"></script>
+<script src="~/js/core/functions.js" asp-append-version="true"></script>
+
+<script src="~/js/services/loginService.js" asp-append-version="true"></script>
+<script src="~/js/services/usuarioService.js" asp-append-version="true"></script>
+<script src="~/js/services/dashboardService.js" asp-append-version="true"></script>
+<script src="~/js/services/contaService.js" asp-append-version="true"></script>
+<script src="~/js/services/categoriaService.js" asp-append-version="true"></script>
+<script src="~/js/services/transacaoService.js" asp-append-version="true"></script>

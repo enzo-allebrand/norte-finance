@@ -1,0 +1,112 @@
+@page "/"
+@model App.Web.Pages.IndexModel
+@{
+    ViewData["Title"] = "Início";
+}
+
+<div id="alertas"></div>
+
+<div class="card loading-state" id="carregando">
+    <span class="spinner"></span>
+    <span>Carregando resumo...</span>
+</div>
+
+<div id="conteudoResumo" hidden>
+    <section class="balance-hero" aria-label="Saldo total">
+        <div class="balance-hero-top">
+            <span class="balance-caption">Saldo total</span>
+            <div class="balance-tools">
+                <button type="button" class="row-icon-btn" id="btnOcultarValores" aria-label="Ocultar valores" title="Ocultar valores">
+                    <svg class="icone-olho" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                        <circle cx="12" cy="12" r="3" />
+                    </svg>
+                    <svg class="icone-olho-fechado" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true" hidden>
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                        <line x1="1" y1="1" x2="23" y2="23" />
+                    </svg>
+                </button>
+
+                <button type="button" class="row-icon-btn" id="btnAtualizar" aria-label="Atualizar saldo" title="Atualizar">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <polyline points="23 4 23 10 17 10" />
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <strong class="balance-amount num" id="saldoGeral"></strong>
+
+        <div class="balance-flow-row num">
+            <div class="flow-metric">
+                <span class="flow-dot flow-dot-in"></span>
+                <span class="flow-metric-label">Entradas</span>
+                <span class="flow-metric-val positive" id="totalReceitas"></span>
+            </div>
+            <div class="flow-metric">
+                <span class="flow-dot flow-dot-out"></span>
+                <span class="flow-metric-label">Saídas</span>
+                <span class="flow-metric-val negative" id="totalDespesas"></span>
+            </div>
+        </div>
+
+        <div class="flow-bar" id="barraFluxo" role="img" aria-label="Proporção entre entradas e saídas" hidden>
+            <div class="flow-bar-in" id="barraFluxoEntradas"></div>
+        </div>
+
+        <div class="quick-actions">
+            <a href="/transacoes?novo=1" class="btn btn-primary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                <span>Novo lançamento</span>
+            </a>
+            <a href="/transferencia" class="btn btn-soft">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M17 3l4 4-4 4" />
+                    <path d="M3 7h18" />
+                    <path d="M7 21l-4-4 4-4" />
+                    <path d="M21 17H3" />
+                </svg>
+                <span>Transferir</span>
+            </a>
+            <a href="/transacoes" class="btn btn-soft">
+                <span>Ver extrato</span>
+            </a>
+        </div>
+    </section>
+
+    <section class="section-block" aria-label="Contas">
+        <div class="section-title-row">
+            <h2 class="section-label">Minhas contas</h2>
+            <a href="/contas" class="link-action">Gerenciar</a>
+        </div>
+
+        <div class="card empty-state" id="semContas" hidden>
+            <p>Você ainda não cadastrou nenhuma conta.</p>
+            <a href="/contas" class="btn btn-primary btn-small">Adicionar conta</a>
+        </div>
+
+        <div class="accounts-strip" id="listaContas"></div>
+    </section>
+
+    <section class="section-block" aria-label="Últimas movimentações">
+        <div class="section-title-row">
+            <h2 class="section-label">Últimas movimentações</h2>
+            <a href="/transacoes" class="link-action">Ver extrato</a>
+        </div>
+
+        <div class="card card-flush">
+            <p class="empty-inline" id="semMovimentacoes" hidden>Nenhuma movimentação registrada ainda.</p>
+            <div class="feed-list" id="listaUltimas"></div>
+        </div>
+    </section>
+</div>
+
+@section Scripts
+{
+    <script src="~/js/pages/dashboard.js" asp-append-version="true"></script>
+}

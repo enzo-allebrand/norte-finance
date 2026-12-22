@@ -1,0 +1,17 @@
+namespace App.Domain.DTO;
+
+public class TransacaoDTO
+{
+    public int Id { get; set; }
+    public string Descricao { get; set; } = string.Empty;
+    public decimal Valor { get; set; }
+
+    // "R" ou "D".
+    public string Tipo { get; set; } = string.Empty;
+    public DateTime DataTransacao { get; set; }
+    public Guid? TransferenciaId { get; set; }
+    public int ContaId { get; set; }
+    public string ContaDescricao { get; set; } = string.Empty;
+    public int CategoriaId { get; set; }
+    public string CategoriaDescricao { get; set; } = string.Empty;
+}

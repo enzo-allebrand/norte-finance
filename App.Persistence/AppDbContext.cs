@@ -1,0 +1,96 @@
+using App.Domain.Entities;
+using App.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace App.Persistence;
+
+public class AppDbContext : DbContext
+{
+    // DateTime sem fuso (horário de Brasília, como o usuário digitou) em "timestamp without time zone".
+    static AppDbContext()
+    {
+        AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+    }
+
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+    {
+    }
+
+    public DbSet<Usuario> Usuario { get; set; }
+    public DbSet<Conta> Conta { get; set; }
+    public DbSet<Categoria> Categoria { get; set; }
+    public DbSet<Transacao> Transacao { get; set; }
+    public DbSet<LogErro> LogErro { get; set; }
+    public DbSet<LogOperacoes> LogOperacoes { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Usuario>(entity =>
+        {
+            entity.Property(x => x.Nome).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Email).HasMaxLength(180).IsRequired();
+            entity.Property(x => x.SenhaHash).HasMaxLength(255).IsRequired();
+            entity.HasIndex(x => x.Email).IsUnique();
+        });
+
+        modelBuilder.Entity<Conta>(entity =>
+        {
+            entity.Property(x => x.Descricao).HasMaxLength(150).IsRequired();
+            entity.Property(x => x.SaldoInicial).HasPrecision(12, 2);
+            entity.HasIndex(x => x.UsuarioId);
+            entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Categoria>(entity =>
+        {
+            entity.Property(x => x.Descricao).HasMaxLength(150).IsRequired();
+            entity.Property(x => x.Tipo).HasConversion(CodigoCategoria()).HasMaxLength(1).IsRequired();
+            entity.HasIndex(x => x.UsuarioId);
+            entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Conta e categoria com lançamentos não são excluídas (o service avisa; a FK garante).
+        modelBuilder.Entity<Transacao>(entity =>
+        {
+            entity.Property(x => x.Descricao).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.Valor).HasPrecision(12, 2);
+            entity.Property(x => x.Tipo).HasConversion(CodigoTransacao()).HasMaxLength(1).IsRequired();
+            entity.HasIndex(x => new { x.UsuarioId, x.DataTransacao });
+            entity.HasIndex(x => x.ContaId);
+            entity.HasIndex(x => x.CategoriaId);
+            entity.HasIndex(x => x.TransferenciaId);
+            entity.HasOne(x => x.Conta).WithMany().HasForeignKey(x => x.ContaId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Categoria).WithMany().HasForeignKey(x => x.CategoriaId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<LogErro>(entity =>
+        {
+            entity.HasIndex(x => x.Codigo).IsUnique();
+            entity.HasIndex(x => x.DataHora);
+            entity.Property(x => x.Codigo).HasMaxLength(12).IsRequired();
+            entity.Property(x => x.Ip).HasMaxLength(64);
+            entity.Property(x => x.Metodo).HasMaxLength(10);
+            entity.Property(x => x.Rota).HasMaxLength(300);
+            entity.Property(x => x.TipoExcecao).HasMaxLength(300).IsRequired();
+            entity.Property(x => x.Mensagem).IsRequired();
+        });
+
+        modelBuilder.Entity<LogOperacoes>(entity =>
+        {
+            entity.HasIndex(x => x.DataHora);
+            entity.HasIndex(x => x.UsuarioId);
+            entity.Property(x => x.Descricao).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.Ip).HasMaxLength(64);
+        });
+
+        base.OnModelCreating(modelBuilder);
+    }
+
+    // Enums gravados como o código de uma letra ("R", "D", "A"), legível direto no banco.
+    private static Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<TipoTransacao, string> CodigoTransacao()
+        => new(v => ((char)v).ToString(), v => (TipoTransacao)v[0]);
+
+    private static Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<TipoCategoria, string> CodigoCategoria()
+        => new(v => ((char)v).ToString(), v => (TipoCategoria)v[0]);
+}

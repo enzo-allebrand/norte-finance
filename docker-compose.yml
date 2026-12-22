@@ -1,0 +1,17 @@
+# Desenvolvimento local: só o PostgreSQL. API e Web rodam pelo IDE ou "dotnet run" (ver README).
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: norte-finance-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: norte_finance
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - norte_finance_pgdata:/var/lib/postgresql/data
+
+volumes:
+  norte_finance_pgdata:

@@ -1,0 +1,15 @@
+namespace App.Domain.DTO;
+
+public class TransacaoRequestDTO
+{
+    public string? Descricao { get; set; }
+    public decimal? Valor { get; set; }
+
+    // "R" (receita) ou "D" (despesa).
+    public string? Tipo { get; set; }
+
+    // Vazio = agora.
+    public DateTime? DataTransacao { get; set; }
+    public int? ContaId { get; set; }
+    public int? CategoriaId { get; set; }
+}

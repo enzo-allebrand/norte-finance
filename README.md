@@ -1,0 +1,343 @@
+# Norte — Finanças Pessoais
+
+Aplicação web de **gestão financeira pessoal**: contas, categorias, lançamentos de receitas e despesas,
+transferências entre contas e uma tela inicial com o saldo consolidado.
+
+O Norte nasceu como trabalho da disciplina de Programação Orientada a Objetos (Quarkus + Kafka + Angular,
+repositório [`poo-faculdade`](https://github.com/enzo-allebrand/poo-faculdade)). Este repositório é a
+**reescrita em .NET 10 com Razor Pages**, seguindo a mesma arquitetura em camadas do *Portal do Servidor*
+(API e Web separados, JWT emitido pela própria API, `RetornoApi`, log de erros com código e auditoria das
+operações). O layout, as cores e o fluxo das telas são os mesmos do app Angular.
+
+Produção: **https://financeiro.enzoallebrand.dev.br**
+
+---
+
+## Sumário
+
+- [Funcionalidades](#funcionalidades)
+- [Stack](#stack)
+- [Arquitetura](#arquitetura)
+- [Modelo de dados](#modelo-de-dados)
+- [API](#api)
+- [Autenticação e sessão](#autenticação-e-sessão)
+- [Segurança](#segurança)
+- [Erros e logs](#erros-e-logs)
+- [Front-end](#front-end)
+- [Como rodar localmente](#como-rodar-localmente)
+- [Testes](#testes)
+- [Migrations](#migrations)
+- [Deploy (VPS)](#deploy-vps)
+- [O que mudou em relação ao app Java/Angular](#o-que-mudou-em-relação-ao-app-javaangular)
+
+---
+
+## Funcionalidades
+
+| Tela | O que faz |
+| :--- | :--- |
+| **Entrar / Criar conta** (`/login`) | Login por e-mail e senha, com "Mantenha-me conectado". O cadastro já cria as categorias padrão (Salário, Freelance, Alimentação, Moradia, Transporte, Lazer e Transferência) e entra logado. |
+| **Início** (`/`) | Saldo total, entradas e saídas (sem contar transferências), barra de proporção, saldo de cada conta e as 8 últimas movimentações. Botão para ocultar os valores (fica salvo no navegador). |
+| **Extrato** (`/transacoes`) | Lista de lançamentos com busca, filtro por tipo (entradas/saídas), conta, categoria e período, chips dos filtros ativos e resumo do que está filtrado. Novo lançamento, edição e exclusão. Aceita `?contaId=`, `?categoriaId=` e `?novo=1`. |
+| **Transferir** (`/transferencia`) | Transferência entre duas contas com prévia do saldo de cada uma antes de confirmar e aviso de saldo negativo. Descrição, categoria e data opcionais. |
+| **Contas** (`/contas`) | Cartões com saldo atual, entradas/saídas da conta e total geral. Cadastro, edição (nome e saldo inicial) e exclusão. |
+| **Categorias** (`/categorias`) | Categorias por natureza (Receita, Despesa ou Ambos), com contagem por tipo. Cadastro, edição e exclusão. |
+
+Regras de negócio principais:
+
+- **Saldo da conta** = saldo inicial + receitas − despesas (transferências entram no saldo de cada conta).
+- **Totais de entradas/saídas** da tela inicial **não** contam transferências (dinheiro só mudou de conta).
+- A **categoria precisa aceitar o tipo do lançamento**: "Receita" só em receitas, "Despesa" só em despesas,
+  "Ambos" em qualquer um.
+- **Transferência** grava dois lançamentos com o mesmo `TransferenciaId` (despesa na origem e receita no
+  destino) numa única gravação. Não pode ser editada; ao excluir uma ponta, a outra é excluída junto.
+  Sem categoria informada, usa a "Transferência" do usuário (criada automaticamente se não existir).
+- **Conta ou categoria com lançamentos não pode ser excluída.**
+- Valores com no máximo 2 casas decimais e até R$ 9.999.999.999,99.
+- Cada usuário só vê e altera os próprios dados: toda consulta filtra pelo usuário do token (o id nunca vem
+  do corpo da requisição).
+
+---
+
+## Stack
+
+| Camada | Tecnologia |
+| :--- | :--- |
+| Back-end | C# / **.NET 10**, ASP.NET Core Web API |
+| Front-end | **Razor Pages** + jQuery 3.7 + CSS próprio (sem framework de UI), fonte Inter |
+| Banco | **PostgreSQL** com **EF Core 10** (Npgsql) e migrations aplicadas no boot da API |
+| Autenticação | **JWT HMAC-SHA256** emitido pela API, enviado no header `Authorization` |
+| Testes | **xUnit v3** + **NSubstitute** |
+| Infra | Docker (imagens Alpine), GitHub Actions → GHCR → VPS, Caddy como proxy reverso |
+
+---
+
+## Arquitetura
+
+Mesma divisão de projetos do Portal do Servidor:
+
+```
+NorteFinance.sln
+├── App.Api            Web API: controllers finas, JWT (emissão/validação), filtros de erro e de renovação
+│                      de token, rate limit, CORS, health check. Program.cs roda as migrations no boot.
+├── App.Application    Services com as regras de negócio (um por domínio) + LogService/LogErroService.
+│                      Registro em DependencyInjectionConfig.cs.
+├── App.Domain         Entities, DTOs, Enums, Exceptions e Interfaces (services e repositórios). Sem infra.
+├── App.Persistence    AppDbContext, RepositoryBase<T>, UnitOfWork, Migrations.
+├── App.Common         Utilitários: Criptografia (PBKDF2), JsonLog (serialização mascarada), Texto, Valores.
+├── App.Web            Razor Pages (uma por tela) + wwwroot/js (core, services e pages) + css/site.css.
+└── App.Tests          Testes de services, segurança (JWT, autorização das controllers) e utilitários.
+```
+
+> O Portal tem ainda um `App.Infrastructure` (HTTP, filas, storage). O Norte não integra com nenhum serviço
+> externo — o Kafka do app Java foi removido —, então esse projeto não existe aqui.
+
+**Fluxo de uma requisição**
+
+```
+Browser ── App.Web (Razor Page estática + JS) ──fetch──▶ App.Api
+                                                         │ Controller: lê AuthData do token e o IP,
+                                                         │ chama o service, devolve RetornoApi
+                                                         ▼
+                                                  App.Application (Service: valida, grava, loga)
+                                                         ▼
+                                                  App.Persistence (EF Core) ──▶ PostgreSQL
+```
+
+**Convenções (as mesmas do Portal)**
+
+- Controller sem regra de negócio: só `ObterAuth()`, `ObterIp()`, chamada ao service e `RetornoApi`.
+- Naming de ponta a ponta: tela `transacoes` → `js/pages/transacoes.js` → `js/services/transacaoService.js`
+  → `TransacaoController` → `ITransacaoService`/`TransacaoService` → `TransacaoDTO`.
+- DI por construtor com campos `private readonly` (sem *primary constructor*).
+- Mensagem para o usuário = `RegraNegocioException`; qualquer outra exceção é erro real (vai para o log).
+- Toda operação que grava registra auditoria com `ILogService.InsereLog(auth, descricao, ip, ...)`.
+- Todo texto vindo da API passa por `escaparHTML` antes de ir para o HTML.
+
+---
+
+## Modelo de dados
+
+| Tabela | Colunas principais |
+| :--- | :--- |
+| `Usuario` | `Id`, `Nome` (120), `Email` (180, único, minúsculo), `SenhaHash`, `DataCriacao` |
+| `Conta` | `Id`, `Descricao` (150), `SaldoInicial` numeric(12,2), `UsuarioId`, `DataCriacao` |
+| `Categoria` | `Id`, `Descricao` (150), `Tipo` (`R`/`D`/`A`), `UsuarioId` |
+| `Transacao` | `Id`, `Descricao` (500), `Valor` numeric(12,2), `Tipo` (`R`/`D`), `DataTransacao` (timestamp sem fuso), `TransferenciaId` (uuid), `ContaId`, `CategoriaId`, `UsuarioId`, `DataCriacao` |
+| `LogErro` | Erros reais com código (`Codigo` único), rota, parâmetros mascarados e stack trace |
+| `LogOperacoes` | Auditoria: usuário, descrição, IP, `Antes`/`Depois` (JSON mascarado) |
+
+Chaves estrangeiras de `Transacao` para `Conta`/`Categoria`/`Usuario` são `RESTRICT`: o banco também impede
+excluir conta ou categoria com lançamentos. Índices em `(UsuarioId, DataTransacao)`, `ContaId`, `CategoriaId`
+e `TransferenciaId`.
+
+---
+
+## API
+
+Todas as respostas usam o envelope `RetornoApi`:
+
+```json
+{ "status": "success | aviso | error | acesso_negado", "data": {}, "message": "...", "token": "...", "codigoErro": "FFC8ST9C" }
+```
+
+| Método | Rota | Acesso | Descrição |
+| :--- | :--- | :--- | :--- |
+| POST | `/Login/Logar` | anônimo (15/min por IP) | `{ email, senha, manterConectado }` → usuário + token |
+| POST | `/Usuario/Cadastrar` | anônimo (5/min por IP) | `{ nome, email, senha }` → usuário + token |
+| GET | `/Usuario/Autenticado` | logado | Usuário da sessão |
+| GET | `/Dashboard/Resumo` | logado | Saldo geral, totais, contas e últimas movimentações |
+| GET | `/Conta/Listar` | logado | Contas com saldo apurado |
+| POST | `/Conta/Incluir` | logado | `{ descricao, saldoInicial }` |
+| PUT | `/Conta/Alterar/{id}` | logado | `{ descricao, saldoInicial? }` |
+| DELETE | `/Conta/Excluir/{id}` | logado | Bloqueado se houver lançamentos |
+| GET | `/Categoria/Listar` | logado | |
+| POST | `/Categoria/Incluir` | logado | `{ descricao, tipo: "R" \| "D" \| "A" }` |
+| PUT | `/Categoria/Alterar/{id}` | logado | |
+| DELETE | `/Categoria/Excluir/{id}` | logado | Bloqueado se houver lançamentos |
+| GET | `/Transacao/Listar` | logado | Query: `contaId`, `categoriaId`, `tipo`, `dataInicio`, `dataFim` (`aaaa-mm-dd`), `busca` |
+| POST | `/Transacao/Incluir` | logado | `{ descricao, valor, tipo, dataTransacao?, contaId, categoriaId }` |
+| PUT | `/Transacao/Alterar/{id}` | logado | Transferências não podem ser editadas |
+| DELETE | `/Transacao/Excluir/{id}?excluirPar=true` | logado | Em transferência, remove as duas pontas |
+| POST | `/Transacao/Transferir` | logado | `{ contaOrigemId, contaDestinoId, valor, descricao?, categoriaId?, dataTransacao? }` |
+| GET | `/health` | anônimo | Confere a conexão com o banco |
+
+Em desenvolvimento o documento OpenAPI fica em `/openapi/v1.json`.
+
+---
+
+## Autenticação e sessão
+
+- A API valida e-mail/senha (`LoginService`) e emite um **JWT** (`JwtIssuerOptions.Token`). O token só leva
+  `sub = "{IdUsuario}.{Perfil}"` e o claim `Permissao` — nenhum dado pessoal.
+- O front guarda o token no cookie `NF-Token` (como o `CP-Token` do Portal) e envia em
+  `Authorization: Bearer …`. A API não lê cookies, o que elimina CSRF.
+- **Sessão deslizante:** o `RenovarTokenFilter` devolve um token novo em toda resposta autenticada (5 h a
+  partir da última requisição, `Jwt:ExpirationMinutes`). O cookie é de sessão do navegador.
+- **Mantenha-me conectado:** o token ganha o claim `sessao_expira` com um teto fixo (`Jwt:ManterConectadoHoras`,
+  padrão 7 dias); as renovações nunca passam dele e o cookie fica persistente até essa data.
+- A cada requisição o middleware confere se o usuário do token ainda existe no banco.
+- Sair = apagar o cookie (o token não é guardado no servidor).
+
+---
+
+## Segurança
+
+- Senhas com **PBKDF2-SHA256** (210 mil iterações, salt aleatório). Hash antigo com menos iterações é regravado
+  no próximo login.
+- Login com a mesma mensagem e o mesmo custo para e-mail inexistente e senha errada (não revela cadastros).
+- JWT validado de verdade (assinatura, algoritmo fixo HS256, issuer, audience e validade, `ClockSkew` zero).
+  A API **não sobe** fora de Development com chave curta (< 32 bytes) ou de exemplo.
+- Isolamento por usuário em todos os services (testado: conta/categoria/lançamento de outra pessoa = "não
+  encontrado").
+- Rate limit: 300 req/min por IP no geral, 15/min no login e 5/min no cadastro. Atrás do Caddy, o IP real vem
+  de `X-Forwarded-For`, aceito só de proxies em redes privadas (`ForwardedHeaders:ProxiesConfiaveis`).
+- Front com **Content-Security-Policy** sem script inline (`script-src 'self'`), `frame-ancestors 'none'`,
+  `nosniff`, HSTS em produção; API sem header `Server` e com `Cache-Control: no-store`.
+- Nenhum segredo no repositório: connection string e `Jwt__Secret` só em variáveis de ambiente / `.env` da VPS.
+
+---
+
+## Erros e logs
+
+- `RegraNegocioException` → HTTP 400, `status: "aviso"`, mensagem original (alerta amarelo na tela).
+- Sessão inválida → 401 (o front volta para o login). Sem permissão → 403 `acesso_negado`.
+- Índice único violado em corrida (ex.: dois cadastros com o mesmo e-mail) → 409 com mensagem amigável.
+- **Qualquer outro erro** → 500 com mensagem genérica e um **código** (ex.: `FFC8ST9C`) gravado no `LogErro`
+  com rota, parâmetros (senha/token mascarados) e stack trace. O front mostra "(Código: …)".
+- `LogOperacoes` registra login (inclusive recusado), cadastro e toda inclusão/alteração/exclusão, com o
+  antes/depois em JSON. Os logs gravam em scope próprio e nunca derrubam a operação.
+- A aplicação não apaga logs; expurgo manual direto no banco, se o volume crescer.
+
+---
+
+## Front-end
+
+- `Pages/Shared/_Layout.cshtml`: topbar com navegação (desktop) e barra inferior (celular), igual ao app Angular.
+  `_LayoutLogin.cshtml` para a tela de acesso.
+- `wwwroot/css/site.css`: o CSS do Angular (`styles.css` + `app.css`) com os tokens de cor do tema claro e
+  escuro (azul `#1e40af` / `#3b82f6`, Inter), mais complementos do Razor (foco por teclado, `hidden`).
+- `wwwroot/js/core`: `config.js` (URL da API vinda do `appsettings`), `tema-inicial.js` (tema antes de pintar,
+  chave `norte_theme`), `guarda-sessao.js` (sem cookie → `/login`), `cookies.js`, `requester.js` (chamadas,
+  token, 401/403), `functions.js` (formatação, alertas, modal, confirmação, tema) e `layout.js`.
+- `wwwroot/js/services`: uma função por endpoint (`Conta_Listar`, `Transacao_Transferir`...).
+- `wwwroot/js/pages`: lógica de cada tela.
+
+---
+
+## Como rodar localmente
+
+Pré-requisitos: **.NET SDK 10** e **Docker** (para o PostgreSQL).
+
+```bash
+# 1. PostgreSQL local (porta 5432, banco norte_finance, usuário/senha postgres)
+docker compose up -d
+
+# 2. Ferramenta do EF (versão fixada em dotnet-tools.json)
+dotnet tool restore
+
+# 3. Configuração local da API (arquivo ignorado pelo git)
+cp App.Api/appsettings.Development.example.json App.Api/appsettings.Development.json
+#    -> ajuste a senha do banco (postgres) e, se quiser, a chave Jwt:Secret
+
+# 4. API (http://localhost:5290 / https://localhost:7290) — aplica as migrations ao subir
+dotnet run --project App.Api --launch-profile https
+
+# 5. Web (https://localhost:7280) — em outro terminal
+dotnet run --project App.Web --launch-profile https
+```
+
+O `launchSettings.json` do Web já aponta `ApiBaseUrl` para a API local. Em produção o Web usa `/api`
+(mesmo domínio, roteado pelo Caddy).
+
+---
+
+## Testes
+
+```bash
+dotnet test App.Tests/App.Tests.csproj
+```
+
+Cobrem as regras dos services (saldos, compatibilidade de categoria, transferência atômica com as duas pontas,
+exclusões bloqueadas, filtros do extrato, isolamento entre usuários, cadastro e login), o JWT (round-trip,
+chave errada, `alg: none`, expiração, teto do "mantenha-me conectado"), a exigência de `[Authorize]` em todas
+as actions exceto login/cadastro e os utilitários (hash de senha, máscara de log, e-mail).
+
+O CI (`.github/workflows/deploy.yml`) roda build, testes e
+`dotnet ef migrations has-pending-model-changes` em todo push e pull request.
+
+---
+
+## Migrations
+
+```bash
+# Nova migration depois de alterar entidade ou AppDbContext
+dotnet tool run dotnet-ef migrations add NomeDaMudanca --project App.Persistence --startup-project App.Api
+
+# Conferir se ficou alguma mudança de modelo sem migration (não conecta no banco)
+dotnet tool run dotnet-ef migrations has-pending-model-changes --project App.Persistence --startup-project App.Api
+```
+
+A API aplica as migrations pendentes ao subir (`Database.Migrate()` no `Program.cs`). Modelo alterado sem
+migration impede a subida — o CI barra antes.
+
+---
+
+## Deploy (VPS)
+
+Push na `main` → GitHub Actions testa, publica `ghcr.io/enzo-allebrand/norte-finance-api` e
+`ghcr.io/enzo-allebrand/norte-finance-web` (`latest` + SHA) e, com os secrets `VPS_HOST`, `VPS_USER`,
+`VPS_SSH_KEY` (e opcionalmente `VPS_KNOWN_HOSTS`) configurados, roda `docker compose pull && up -d` em
+`/opt/stack/apps/norte-finance`. Sem os secrets o deploy é pulado (build e testes continuam).
+
+### Primeira subida (substituindo o app Java em financeiro.enzoallebrand.dev.br)
+
+1. **Banco novo** no PostgreSQL da VPS (o schema é criado pelas migrations):
+   ```bash
+   docker exec -it postgres psql -U postgres -c "CREATE USER norte_finance WITH PASSWORD '<senha-forte>';"
+   docker exec -it postgres psql -U postgres -c "CREATE DATABASE norte_finance OWNER norte_finance;"
+   ```
+2. **Stack**: crie `/opt/stack/apps/norte-finance/` com o `docker-compose.yml` de
+   [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml) e o `.env` a partir de
+   [`deploy/.env.example`](deploy/.env.example) (`chmod 600 .env`; `Jwt__Secret` com `openssl rand -base64 48`).
+3. **Imagens**: rode o workflow (push na `main` ou *Run workflow*) e, na VPS, `docker compose pull && docker compose up -d`.
+   Acompanhe `docker compose logs -f api` — as migrations rodam antes de aceitar requisições.
+4. **Caddy**: no bloco `financeiro.enzoallebrand.dev.br`, troque os upstreams `financeiro-api:8080` /
+   `financeiro-web:80` por `norte-finance-api:8080` / `norte-finance-web:8080` (modelo em
+   [`deploy/Caddyfile.example`](deploy/Caddyfile.example)) e recarregue o Caddy.
+5. **Conferir**: `curl https://financeiro.enzoallebrand.dev.br/api/health` → `Healthy`; criar uma conta, um
+   lançamento e uma transferência pela tela.
+6. **Desligar o app Java** quando estiver tudo certo: `docker compose down` em `/opt/stack/apps/financeiro`
+   (libera também o Kafka e o volume `kafka_financeiro_data`, que pode ser removido depois).
+
+> O banco é novo: os usuários do app Java precisam criar a conta de novo (o schema e o hash de senha mudaram).
+
+### Rollback
+
+Volte o Caddy para os upstreams `financeiro-api`/`financeiro-web` e suba de novo a stack Java em
+`/opt/stack/apps/financeiro`. Para uma versão anterior do Norte, use a tag `:<sha>` das imagens no compose.
+
+### Backup
+
+```bash
+docker exec postgres pg_dump -U postgres -Fc norte_finance > backup_norte_finance_$(date +%F).dump
+```
+
+---
+
+## O que mudou em relação ao app Java/Angular
+
+| Antes (poo-faculdade) | Agora (norte-finance) |
+| :--- | :--- |
+| Quarkus (Java 17) multi-módulo | .NET 10, projetos `App.*` no padrão do Portal do Servidor |
+| Angular 22 (SPA) | Razor Pages + jQuery (uma página por tela), mesmo layout e cores |
+| Kafka: lançamento/transferência enfileirados (202 + polling de status) | Gravação síncrona em transação; a resposta já traz o lançamento salvo |
+| JWT RS256 em cookie HttpOnly | JWT HS256 no cookie `NF-Token` + header `Authorization`, sessão deslizante e "mantenha-me conectado" |
+| BCrypt | PBKDF2-SHA256 |
+| Hibernate `schema update` | EF Core Migrations aplicadas no boot |
+| Erros com mensagem crua | `RetornoApi` + `LogErro` com código + auditoria em `LogOperacoes` |
+| Tabelas `snake_case` (`transacao`, `evento_processado`) | Tabelas PascalCase (`Transacao`, `LogErro`, `LogOperacoes`); sem `evento_processado` |
+
+---
+
+Desenvolvido por **Enzo Allebrand**.
