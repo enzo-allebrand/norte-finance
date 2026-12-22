@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace App.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261222194417_Inicial")]
+    [Migration("20261222201043_Inicial")]
     partial class Inicial
     {
         /// <inheritdoc />
@@ -81,6 +81,71 @@ namespace App.Persistence.Migrations
                     b.HasIndex("UsuarioId");
 
                     b.ToTable("Conta");
+                });
+
+            modelBuilder.Entity("App.Domain.Entities.LancamentoFixo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("CategoriaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ContaId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("DataCriacao")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateOnly?>("DataFim")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("DataInicio")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Dia")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Regra")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(1)
+                        .HasColumnType("character varying(1)");
+
+                    b.Property<DateOnly?>("UltimaOcorrencia")
+                        .HasColumnType("date");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Ativo");
+
+                    b.HasIndex("CategoriaId");
+
+                    b.HasIndex("ContaId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("LancamentoFixo");
                 });
 
             modelBuilder.Entity("App.Domain.Entities.LogErro", b =>
@@ -205,6 +270,9 @@ namespace App.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<int?>("LancamentoFixoId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Tipo")
                         .IsRequired()
                         .HasMaxLength(1)
@@ -227,6 +295,9 @@ namespace App.Persistence.Migrations
                     b.HasIndex("ContaId");
 
                     b.HasIndex("TransferenciaId");
+
+                    b.HasIndex("LancamentoFixoId", "DataTransacao")
+                        .IsUnique();
 
                     b.HasIndex("UsuarioId", "DataTransacao");
 
@@ -289,7 +360,7 @@ namespace App.Persistence.Migrations
                     b.Navigation("Usuario");
                 });
 
-            modelBuilder.Entity("App.Domain.Entities.Transacao", b =>
+            modelBuilder.Entity("App.Domain.Entities.LancamentoFixo", b =>
                 {
                     b.HasOne("App.Domain.Entities.Categoria", "Categoria")
                         .WithMany()
@@ -312,6 +383,40 @@ namespace App.Persistence.Migrations
                     b.Navigation("Categoria");
 
                     b.Navigation("Conta");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("App.Domain.Entities.Transacao", b =>
+                {
+                    b.HasOne("App.Domain.Entities.Categoria", "Categoria")
+                        .WithMany()
+                        .HasForeignKey("CategoriaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("App.Domain.Entities.Conta", "Conta")
+                        .WithMany()
+                        .HasForeignKey("ContaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("App.Domain.Entities.LancamentoFixo", "LancamentoFixo")
+                        .WithMany()
+                        .HasForeignKey("LancamentoFixoId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("App.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Categoria");
+
+                    b.Navigation("Conta");
+
+                    b.Navigation("LancamentoFixo");
 
                     b.Navigation("Usuario");
                 });

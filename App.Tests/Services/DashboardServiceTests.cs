@@ -16,7 +16,7 @@ public class DashboardServiceTests
     {
         var log = Substitute.For<ILogService>();
         var transacaoService = new TransacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, MockHelper.CriarUnitOfWork(), log);
-        var contaService = new ContaService(_cenario.Contas, _cenario.Transacoes, transacaoService, log);
+        var contaService = new ContaService(_cenario.Contas, _cenario.Transacoes, _cenario.Fixos, transacaoService, log);
         _service = new DashboardService(contaService, transacaoService);
     }
 

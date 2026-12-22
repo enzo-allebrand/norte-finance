@@ -22,6 +22,7 @@ public class Cenario
     public RepositorioFake<Conta> Contas { get; }
     public RepositorioFake<Categoria> Categorias { get; }
     public RepositorioFake<Transacao> Transacoes { get; }
+    public RepositorioFake<LancamentoFixo> Fixos { get; } = new();
 
     public Cenario()
     {

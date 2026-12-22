@@ -11,4 +11,7 @@ public class TransacaoFiltroDTO
     public DateOnly? DataInicio { get; set; }
     public DateOnly? DataFim { get; set; }
     public string? Busca { get; set; }
+
+    // true = deixa de fora as transferências entre contas (usado no relatório).
+    public bool SemTransferencias { get; set; }
 }

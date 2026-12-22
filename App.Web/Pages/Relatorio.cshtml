@@ -1,0 +1,161 @@
+@page "/relatorio"
+@model App.Web.Pages.RelatorioModel
+@{
+    ViewData["Title"] = "Relatório do extrato";
+}
+
+<div class="page-header nao-imprimir">
+    <div class="page-title-group">
+        <h1>Relatório</h1>
+        <p class="subtitle">Resumo do extrato conforme os filtros</p>
+    </div>
+    <div class="header-actions relatorio-acoes">
+        <button type="button" class="btn btn-soft" id="btnCsv" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>CSV</span>
+        </button>
+        <button type="button" class="btn btn-primary" id="btnImprimir" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="6 9 6 2 18 2 18 9" />
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                <rect x="6" y="14" width="12" height="8" />
+            </svg>
+            <span>Imprimir / PDF</span>
+        </button>
+    </div>
+</div>
+
+<div id="alertas"></div>
+
+<div class="card filter-panel nao-imprimir" id="painelFiltros">
+    <div class="periodos-rapidos" role="group" aria-label="Período">
+        <button type="button" class="filter-pill" data-periodo="mes">Este mês</button>
+        <button type="button" class="filter-pill" data-periodo="mes-passado">Mês passado</button>
+        <button type="button" class="filter-pill" data-periodo="3-meses">Últimos 3 meses</button>
+        <button type="button" class="filter-pill" data-periodo="ano">Este ano</button>
+        <button type="button" class="filter-pill" data-periodo="tudo">Tudo</button>
+    </div>
+
+    <div class="filters-grid">
+        <label class="field">
+            <span>Data inicial</span>
+            <input type="date" id="dataInicio" />
+        </label>
+        <label class="field">
+            <span>Data final</span>
+            <input type="date" id="dataFim" />
+        </label>
+        <label class="field">
+            <span>Conta</span>
+            <select id="contaId"><option value="">Todas as contas</option></select>
+        </label>
+        <label class="field">
+            <span>Categoria</span>
+            <select id="categoriaId"><option value="">Todas as categorias</option></select>
+        </label>
+        <label class="field">
+            <span>Tipo</span>
+            <select id="tipo">
+                <option value="">Entradas e saídas</option>
+                <option value="R">Só entradas</option>
+                <option value="D">Só saídas</option>
+            </select>
+        </label>
+        <label class="field">
+            <span>Busca</span>
+            <input type="text" id="busca" maxlength="100" placeholder="Descrição contém..." />
+        </label>
+    </div>
+
+    <div class="filter-panel-foot">
+        <label class="check-row">
+            <input type="checkbox" id="semTransferencias" checked />
+            <span>Desconsiderar transferências entre contas</span>
+        </label>
+        <button type="button" class="btn btn-primary btn-small" id="btnGerar">Gerar relatório</button>
+    </div>
+</div>
+
+<div class="card loading-state" id="carregando" hidden>
+    <span class="spinner"></span>
+    <span>Gerando relatório...</span>
+</div>
+
+<article class="card" id="relatorio" hidden>
+    <div class="relatorio-cabecalho">
+        <div>
+            <div class="so-impressao"><partial name="_BrandLogo" model="@("md")" /></div>
+            <h2>Relatório do extrato</h2>
+            <div class="relatorio-filtros" id="filtrosAplicados"></div>
+        </div>
+        <div class="relatorio-gerado" id="geradoEm"></div>
+    </div>
+
+    <div class="summary-strip">
+        <div class="summary-strip-item">
+            <span>Entradas</span>
+            <strong class="num positive" id="totalReceitas"></strong>
+        </div>
+        <div class="summary-strip-item">
+            <span>Saídas</span>
+            <strong class="num negative" id="totalDespesas"></strong>
+        </div>
+        <div class="summary-strip-item">
+            <span>Saldo do período</span>
+            <strong class="num" id="saldo"></strong>
+        </div>
+    </div>
+
+    <div class="empty-state" id="vazio" hidden>
+        <p>Nenhum lançamento para os filtros escolhidos.</p>
+    </div>
+
+    <div id="conteudo">
+        <div class="relatorio-colunas">
+            <section class="relatorio-secao" aria-labelledby="tituloSaidas">
+                <h3 id="tituloSaidas">Saídas por categoria</h3>
+                <div class="categoria-barras" id="barrasDespesas"></div>
+            </section>
+            <section class="relatorio-secao" aria-labelledby="tituloEntradas">
+                <h3 id="tituloEntradas">Entradas por categoria</h3>
+                <div class="categoria-barras" id="barrasReceitas"></div>
+            </section>
+        </div>
+
+        <section class="relatorio-secao" id="secaoMeses" aria-labelledby="tituloMeses">
+            <h3 id="tituloMeses">Mês a mês</h3>
+            <div class="tabela-wrap">
+                <table class="tabela-relatorio">
+                    <thead>
+                        <tr><th>Mês</th><th class="num">Entradas</th><th class="num">Saídas</th><th class="num">Saldo</th></tr>
+                    </thead>
+                    <tbody id="tabelaMeses"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="relatorio-secao" aria-labelledby="tituloLancamentos">
+            <h3 id="tituloLancamentos">Lançamentos (<span id="quantidade">0</span>)</h3>
+            <div class="tabela-wrap">
+                <table class="tabela-relatorio tabela-lancamentos">
+                    <thead>
+                        <tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Conta</th><th class="num">Valor</th></tr>
+                    </thead>
+                    <tbody id="tabelaLancamentos"></tbody>
+                    <tfoot>
+                        <tr><td colspan="4">Saldo</td><td class="num" id="rodapeSaldo"></td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+    </div>
+</article>
+
+@section Scripts
+{
+    <script src="~/js/pages/relatorio.js" asp-append-version="true"></script>
+}

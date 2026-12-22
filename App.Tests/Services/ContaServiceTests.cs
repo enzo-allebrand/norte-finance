@@ -18,7 +18,7 @@ public class ContaServiceTests
     public ContaServiceTests()
     {
         var transacaoService = new TransacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, MockHelper.CriarUnitOfWork(), _log);
-        _service = new ContaService(_cenario.Contas, _cenario.Transacoes, transacaoService, _log);
+        _service = new ContaService(_cenario.Contas, _cenario.Transacoes, _cenario.Fixos, transacaoService, _log);
     }
 
     [Fact]
@@ -102,5 +102,17 @@ public class ContaServiceTests
         _service.Excluir(_cenario.Poupanca.Id, MockHelper.Auth(), null);
 
         Assert.Null(_cenario.Contas.FindById(_cenario.Poupanca.Id));
+    }
+
+    [Fact]
+    public void Excluir_ContaUsadaEmLancamentoFixo_LancaRegraNegocio()
+    {
+        _cenario.Fixos.Dados.Add(new App.Domain.Entities.LancamentoFixo
+        {
+            Id = 1, Descricao = "Aluguel", ContaId = _cenario.Poupanca.Id, CategoriaId = _cenario.Mercado.Id, UsuarioId = Cenario.Usuario
+        });
+
+        var ex = Assert.Throws<RegraNegocioException>(() => _service.Excluir(_cenario.Poupanca.Id, MockHelper.Auth(), null));
+        Assert.Contains("lançamentos fixos", ex.Message);
     }
 }

@@ -140,6 +140,15 @@ function sincronizarCamposFiltro() {
         $(this).toggleClass('active', String($(this).data('filtro-tipo')) === f.tipo);
     });
 
+    // O botão Relatório leva os mesmos filtros.
+    const paramsRelatorio = new URLSearchParams();
+    Object.entries(f).forEach(([chave, valor]) => {
+        if (valor !== null && valor !== undefined && String(valor).trim() !== '') {
+            paramsRelatorio.append(chave, String(valor).trim());
+        }
+    });
+    $('#btnRelatorio').attr('href', '/relatorio' + (paramsRelatorio.toString() ? '?' + paramsRelatorio.toString() : ''));
+
     const extras = filtrosExtrasAtivos();
     $('#rotuloFiltros').text(extras > 0 ? `Filtros (${extras})` : 'Filtros');
     $('#btnFiltros').toggleClass('active', extras > 0 || !$('#painelFiltros').prop('hidden'));
@@ -198,6 +207,7 @@ function htmlTransacao(t) {
                     <div class="feed-title-line">
                         <span class="feed-title">${escaparHTML(t.descricao)}</span>
                         ${t.transferenciaId ? '<span class="badge badge-transfer">Transferência</span>' : ''}
+                        ${t.lancamentoFixoId ? '<span class="badge badge-fixo" title="Gerado por um lançamento fixo">Fixo</span>' : ''}
                     </div>
                     <span class="feed-meta">${escaparHTML(t.categoriaDescricao)} · ${escaparHTML(t.contaDescricao)} · ${formatarDataHora(t.dataTransacao)}</span>
                 </div>

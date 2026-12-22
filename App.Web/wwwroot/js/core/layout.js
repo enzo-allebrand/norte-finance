@@ -9,6 +9,15 @@ function marcarNavegacaoAtiva() {
             $(this).attr('aria-current', 'page');
         }
     });
+
+    // Celular: "Mais" fica ativo nas telas que moram no menu dele.
+    const noMais = ['/categorias', '/fixos', '/relatorio'].some(alvo => caminho.startsWith(alvo));
+    $('[data-nav-mais]').toggleClass('active', noMais);
+}
+
+function sair() {
+    LimparSessao();
+    window.location.replace('/login');
 }
 
 // Também confirma que o token vale (401 -> requester.js volta para o login) e renova a sessão.
@@ -27,8 +36,7 @@ $(function () {
     marcarNavegacaoAtiva();
     carregarUsuarioDoTopo();
 
-    $('#btnSair').on('click', function () {
-        LimparSessao();
-        window.location.replace('/login');
-    });
+    $('#btnSair, [data-sair]').on('click', sair);
+    $('#btnMais').on('click', () => abrirModal('#modalMais'));
+    $('#modalMais [data-fechar-modal]').on('click', () => fecharModal('#modalMais'));
 });

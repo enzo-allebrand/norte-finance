@@ -15,17 +15,20 @@ public class ContaService : IContaService
 
     private readonly IRepositoryBase<Conta> _contaRepository;
     private readonly IRepositoryBase<Transacao> _transacaoRepository;
+    private readonly IRepositoryBase<LancamentoFixo> _fixoRepository;
     private readonly ITransacaoService _transacaoService;
     private readonly ILogService _logService;
 
     public ContaService(
         IRepositoryBase<Conta> contaRepository,
         IRepositoryBase<Transacao> transacaoRepository,
+        IRepositoryBase<LancamentoFixo> fixoRepository,
         ITransacaoService transacaoService,
         ILogService logService)
     {
         _contaRepository = contaRepository;
         _transacaoRepository = transacaoRepository;
+        _fixoRepository = fixoRepository;
         _transacaoService = transacaoService;
         _logService = logService;
     }
@@ -80,6 +83,11 @@ public class ContaService : IContaService
         if (_transacaoRepository.Query(x => x.ContaId == id && x.UsuarioId == auth.IdUsuario).Any())
         {
             throw new RegraNegocioException("Não é possível excluir uma conta que possui lançamentos vinculados.");
+        }
+
+        if (_fixoRepository.Query(x => x.ContaId == id && x.UsuarioId == auth.IdUsuario).Any())
+        {
+            throw new RegraNegocioException("Não é possível excluir uma conta usada em lançamentos fixos. Altere ou exclua o lançamento fixo antes.");
         }
 
         _contaRepository.Remove(conta);

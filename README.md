@@ -29,6 +29,7 @@ Produção: **https://financeiro.enzoallebrand.dev.br**
 - [Migrations](#migrations)
 - [Deploy (VPS)](#deploy-vps)
 - [O que mudou em relação ao app Java/Angular](#o-que-mudou-em-relação-ao-app-javaangular)
+- [Documentos](#documentos)
 
 ---
 
@@ -42,6 +43,8 @@ Produção: **https://financeiro.enzoallebrand.dev.br**
 | **Transferir** (`/transferencia`) | Transferência entre duas contas com prévia do saldo de cada uma antes de confirmar e aviso de saldo negativo. Descrição, categoria e data opcionais. |
 | **Contas** (`/contas`) | Cartões com saldo atual, entradas/saídas da conta e total geral. Cadastro, edição (nome e saldo inicial) e exclusão. |
 | **Categorias** (`/categorias`) | Categorias por natureza (Receita, Despesa ou Ambos), com contagem por tipo. Cadastro, edição e exclusão. |
+| **Lançamentos fixos** (`/fixos`) | Receitas/despesas que se repetem e entram sozinhas no extrato: todo dia N do mês, todo N-ésimo dia útil, todo último dia útil ou toda semana. Prévia das próximas 3 datas no formulário, pausar/reativar, data de término opcional. |
+| **Relatório** (`/relatorio`) | Relatório do extrato com os mesmos filtros (atalhos de período, conta, categoria, tipo, busca, sem transferências): totais, barras por categoria, mês a mês e lista. **Imprimir / salvar PDF** pelo navegador e **exportar CSV** (Excel em português). O botão "Relatório" do extrato abre com os filtros atuais. |
 
 Regras de negócio principais:
 
@@ -52,7 +55,13 @@ Regras de negócio principais:
 - **Transferência** grava dois lançamentos com o mesmo `TransferenciaId` (despesa na origem e receita no
   destino) numa única gravação. Não pode ser editada; ao excluir uma ponta, a outra é excluída junto.
   Sem categoria informada, usa a "Transferência" do usuário (criada automaticamente se não existir).
-- **Conta ou categoria com lançamentos não pode ser excluída.**
+- **Conta ou categoria com lançamentos (ou usada num lançamento fixo) não pode ser excluída.**
+- **Lançamentos fixos:** o `LancamentoFixoWorker` roda ao subir a API e a cada hora e gera as ocorrências vencidas
+  até hoje (fuso de Brasília). Dia útil = segunda a sexta sem feriado nacional bancário (inclui Carnaval,
+  Sexta-feira Santa, Corpus Christi e Consciência Negra; feriados estaduais/municipais não entram). Cada
+  ocorrência vira um lançamento comum (editável/excluível) com a etiqueta "Fixo"; o que foi gerado e excluído não
+  volta, reativar um fixo pausado não lança o período em que ficou pausado e a data de início pode ser até 12 meses
+  no passado (lança os meses anteriores na hora). Índice único `(LancamentoFixoId, DataTransacao)` impede duplicidade.
 - Valores com no máximo 2 casas decimais e até R$ 9.999.999.999,99.
 - Cada usuário só vê e altera os próprios dados: toda consulta filtra pelo usuário do token (o id nunca vem
   do corpo da requisição).
@@ -79,12 +88,14 @@ Mesma divisão de projetos do Portal do Servidor:
 ```
 NorteFinance.sln
 ├── App.Api            Web API: controllers finas, JWT (emissão/validação), filtros de erro e de renovação
-│                      de token, rate limit, CORS, health check. Program.cs roda as migrations no boot.
+│                      de token, rate limit, CORS, health check, LancamentoFixoWorker (rotina horária).
+│                      Program.cs roda as migrations no boot.
 ├── App.Application    Services com as regras de negócio (um por domínio) + LogService/LogErroService.
 │                      Registro em DependencyInjectionConfig.cs.
 ├── App.Domain         Entities, DTOs, Enums, Exceptions e Interfaces (services e repositórios). Sem infra.
 ├── App.Persistence    AppDbContext, RepositoryBase<T>, UnitOfWork, Migrations.
-├── App.Common         Utilitários: Criptografia (PBKDF2), JsonLog (serialização mascarada), Texto, Valores.
+├── App.Common         Utilitários: Criptografia (PBKDF2), JsonLog (serialização mascarada), Texto, Valores,
+│                      CalendarioDiasUteis (feriados nacionais + Páscoa).
 ├── App.Web            Razor Pages (uma por tela) + wwwroot/js (core, services e pages) + css/site.css.
 └── App.Tests          Testes de services, segurança (JWT, autorização das controllers) e utilitários.
 ```
@@ -123,7 +134,8 @@ Browser ── App.Web (Razor Page estática + JS) ──fetch──▶ App.Api
 | `Usuario` | `Id`, `Nome` (120), `Email` (180, único, minúsculo), `SenhaHash`, `DataCriacao` |
 | `Conta` | `Id`, `Descricao` (150), `SaldoInicial` numeric(12,2), `UsuarioId`, `DataCriacao` |
 | `Categoria` | `Id`, `Descricao` (150), `Tipo` (`R`/`D`/`A`), `UsuarioId` |
-| `Transacao` | `Id`, `Descricao` (500), `Valor` numeric(12,2), `Tipo` (`R`/`D`), `DataTransacao` (timestamp sem fuso), `TransferenciaId` (uuid), `ContaId`, `CategoriaId`, `UsuarioId`, `DataCriacao` |
+| `Transacao` | `Id`, `Descricao` (500), `Valor` numeric(12,2), `Tipo` (`R`/`D`), `DataTransacao` (timestamp sem fuso), `TransferenciaId` (uuid), `LancamentoFixoId` (FK `SET NULL`), `ContaId`, `CategoriaId`, `UsuarioId`, `DataCriacao` |
+| `LancamentoFixo` | `Id`, `Descricao`, `Valor`, `Tipo`, `ContaId`, `CategoriaId`, `Regra` (1 dia do mês, 2 n-ésimo dia útil, 3 último dia útil, 4 semanal), `Dia`, `DataInicio`, `DataFim`, `UltimaOcorrencia` (gerado até), `Ativo`, `UsuarioId` |
 | `LogErro` | Erros reais com código (`Codigo` único), rota, parâmetros mascarados e stack trace |
 | `LogOperacoes` | Auditoria: usuário, descrição, IP, `Antes`/`Depois` (JSON mascarado) |
 
@@ -160,6 +172,13 @@ Todas as respostas usam o envelope `RetornoApi`:
 | PUT | `/Transacao/Alterar/{id}` | logado | Transferências não podem ser editadas |
 | DELETE | `/Transacao/Excluir/{id}?excluirPar=true` | logado | Em transferência, remove as duas pontas |
 | POST | `/Transacao/Transferir` | logado | `{ contaOrigemId, contaDestinoId, valor, descricao?, categoriaId?, dataTransacao? }` |
+| GET | `/LancamentoFixo/Listar` | logado | Fixos com a regra descrita e a próxima data |
+| POST | `/LancamentoFixo/Incluir` | logado | `{ descricao, valor, tipo, contaId, categoriaId, regra, dia, dataInicio?, dataFim? }` — já lança as ocorrências vencidas |
+| PUT | `/LancamentoFixo/Alterar/{id}` | logado | Vale para as próximas ocorrências |
+| POST | `/LancamentoFixo/AlterarStatus/{id}?ativo=` | logado | Pausar/reativar |
+| DELETE | `/LancamentoFixo/Excluir/{id}` | logado | Mantém os lançamentos já gerados |
+| GET | `/LancamentoFixo/Simular?regra=&dia=&dataInicio=` | logado | Próximas 3 datas da regra (não grava) |
+| GET | `/Relatorio/Extrato` | logado | Filtros do extrato + `semTransferencias`; totais, por categoria, por mês e lançamentos |
 | GET | `/health` | anônimo | Confere a conexão com o banco |
 
 Em desenvolvimento o documento OpenAPI fica em `/openapi/v1.json`.
@@ -221,6 +240,9 @@ Em desenvolvimento o documento OpenAPI fica em `/openapi/v1.json`.
   chave `norte_theme`), `guarda-sessao.js` (sem cookie → `/login`), `cookies.js`, `requester.js` (chamadas,
   token, 401/403), `functions.js` (formatação, alertas, modal, confirmação, tema) e `layout.js`.
 - `wwwroot/js/services`: uma função por endpoint (`Conta_Listar`, `Transacao_Transferir`...).
+- Responsivo: topbar no desktop; no celular, barra inferior com Início, Extrato, Transferir, Contas e **Mais**
+  (Categorias, Lançamentos fixos, Relatório, Sair). Formulários abrem como "sheet" de baixo para cima, resumos viram
+  linhas em telas estreitas e a lista do relatório vira cartões.
 - `wwwroot/js/pages`: lógica de cada tela.
 
 ---
@@ -259,7 +281,8 @@ dotnet test App.Tests/App.Tests.csproj
 ```
 
 Cobrem as regras dos services (saldos, compatibilidade de categoria, transferência atômica com as duas pontas,
-exclusões bloqueadas, filtros do extrato, isolamento entre usuários, cadastro e login), o JWT (round-trip,
+exclusões bloqueadas, filtros do extrato, isolamento entre usuários, cadastro e login, geração dos lançamentos
+fixos sem duplicar, relatório), o calendário de dias úteis (Páscoa, Carnaval, Corpus Christi, último/5º dia útil), o JWT (round-trip,
 chave errada, `alg: none`, expiração, teto do "mantenha-me conectado"), a exigência de `[Authorize]` em todas
 as actions exceto login/cadastro e os utilitários (hash de senha, máscara de log, e-mail).
 
@@ -337,6 +360,17 @@ docker exec postgres pg_dump -U postgres -Fc norte_finance > backup_norte_financ
 | Hibernate `schema update` | EF Core Migrations aplicadas no boot |
 | Erros com mensagem crua | `RetornoApi` + `LogErro` com código + auditoria em `LogOperacoes` |
 | Tabelas `snake_case` (`transacao`, `evento_processado`) | Tabelas PascalCase (`Transacao`, `LogErro`, `LogOperacoes`); sem `evento_processado` |
+
+---
+
+## Documentos
+
+- [`docs/PROXIMOS-PASSOS.md`](docs/PROXIMOS-PASSOS.md) — roteiro para colocar o Norte .NET em produção no lugar
+  do app Java (banco, segredos, GitHub, VPS, Caddy, desligamento do app antigo), escrito para ser seguido por uma
+  pessoa ou por um assistente de IA.
+- [`docs/estudo-integracao-bancaria.md`](docs/estudo-integracao-bancaria.md) — estudo de como fazer as
+  movimentações dos bancos (Pix no PicPay, Nubank, Inter, Mercado Pago...) entrarem sozinhas no app: Open Finance,
+  agregadores (Pluggy, Belvo), APIs dos bancos e alternativas caseiras, com recomendação em fases.
 
 ---
 

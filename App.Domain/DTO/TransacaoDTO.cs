@@ -14,4 +14,7 @@ public class TransacaoDTO
     public string ContaDescricao { get; set; } = string.Empty;
     public int CategoriaId { get; set; }
     public string CategoriaDescricao { get; set; } = string.Empty;
+
+    // Gerado por um lançamento fixo (o extrato mostra a etiqueta "Fixo").
+    public int? LancamentoFixoId { get; set; }
 }

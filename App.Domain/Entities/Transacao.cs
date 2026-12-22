@@ -18,5 +18,9 @@ public class Transacao
     public Categoria? Categoria { get; set; }
     public int UsuarioId { get; set; }
     public Usuario? Usuario { get; set; }
+
+    // Gerado por um lançamento fixo (null = digitado pelo usuário).
+    public int? LancamentoFixoId { get; set; }
+    public LancamentoFixo? LancamentoFixo { get; set; }
     public DateTime DataCriacao { get; set; }
 }

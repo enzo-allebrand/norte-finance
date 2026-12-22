@@ -15,6 +15,8 @@ public static class DependencyInjectionConfig
         services.AddTransient<ICategoriaService, CategoriaService>();
         services.AddTransient<ITransacaoService, TransacaoService>();
         services.AddTransient<IDashboardService, DashboardService>();
+        services.AddTransient<ILancamentoFixoService, LancamentoFixoService>();
+        services.AddTransient<IRelatorioService, RelatorioService>();
 
         // Logs
         services.AddTransient<ILogService, LogService>();

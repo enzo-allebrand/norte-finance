@@ -20,6 +20,7 @@ public class AppDbContext : DbContext
     public DbSet<Conta> Conta { get; set; }
     public DbSet<Categoria> Categoria { get; set; }
     public DbSet<Transacao> Transacao { get; set; }
+    public DbSet<LancamentoFixo> LancamentoFixo { get; set; }
     public DbSet<LogErro> LogErro { get; set; }
     public DbSet<LogOperacoes> LogOperacoes { get; set; }
 
@@ -59,6 +60,24 @@ public class AppDbContext : DbContext
             entity.HasIndex(x => x.ContaId);
             entity.HasIndex(x => x.CategoriaId);
             entity.HasIndex(x => x.TransferenciaId);
+            entity.HasOne(x => x.Conta).WithMany().HasForeignKey(x => x.ContaId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Categoria).WithMany().HasForeignKey(x => x.CategoriaId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+
+            // Excluir o fixo mantém os lançamentos já gerados. O índice único impede gerar a mesma
+            // ocorrência duas vezes (NULL não conflita: lançamentos manuais ficam livres).
+            entity.HasOne(x => x.LancamentoFixo).WithMany().HasForeignKey(x => x.LancamentoFixoId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(x => new { x.LancamentoFixoId, x.DataTransacao }).IsUnique();
+        });
+
+        modelBuilder.Entity<LancamentoFixo>(entity =>
+        {
+            entity.Property(x => x.Descricao).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.Valor).HasPrecision(12, 2);
+            entity.Property(x => x.Tipo).HasConversion(CodigoTransacao()).HasMaxLength(1).IsRequired();
+            entity.Property(x => x.Regra).HasConversion<int>();
+            entity.HasIndex(x => x.UsuarioId);
+            entity.HasIndex(x => x.Ativo);
             entity.HasOne(x => x.Conta).WithMany().HasForeignKey(x => x.ContaId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Categoria).WithMany().HasForeignKey(x => x.CategoriaId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);

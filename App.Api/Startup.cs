@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Threading.RateLimiting;
 using App.Api.Auth;
 using App.Api.Erros;
+using App.Api.Workers;
 using App.Domain.DTO;
 using App.Domain.DTO.Auth;
 using App.Domain.Entities;
@@ -69,6 +70,7 @@ public class Startup
         services.AddEndpointsApiExplorer();
         services.AddOpenApi();
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database");
+        services.AddHostedService<LancamentoFixoWorker>();
 
         Persistence.DependencyInjectionConfig.Inject(services);
         Application.DependencyInjectionConfig.Inject(services);

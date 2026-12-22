@@ -1,0 +1,150 @@
+@page "/fixos"
+@model App.Web.Pages.FixosModel
+@{
+    ViewData["Title"] = "Lançamentos fixos";
+}
+
+<div class="page-header">
+    <div class="page-title-group">
+        <h1>Lançamentos fixos</h1>
+    </div>
+    <div class="header-actions">
+        <button type="button" class="btn btn-primary" id="btnNovo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>Novo fixo</span>
+        </button>
+    </div>
+</div>
+
+<p class="intro-texto">Salário, aluguel, assinaturas: cadastre uma vez e o Norte lança sozinho no extrato na data certa.
+    Dia útil considera fins de semana e feriados nacionais.</p>
+
+<div id="alertas"></div>
+
+<div class="card loading-state" id="carregando">
+    <span class="spinner"></span>
+    <span>Carregando lançamentos fixos...</span>
+</div>
+
+<div class="card empty-state" id="vazio" hidden>
+    <p>Nenhum lançamento fixo ainda. Que tal cadastrar o seu salário?</p>
+    <button type="button" class="btn btn-primary btn-small" id="btnPrimeiro">Cadastrar lançamento fixo</button>
+</div>
+
+<div class="fixo-grid" id="listaFixos" hidden></div>
+
+<div class="modal-backdrop sheet-backdrop" id="modalFixo" role="dialog" aria-modal="true" aria-labelledby="tituloModalFixo" hidden>
+    <div class="modal-dialog" tabindex="-1">
+        <div class="sheet-head">
+            <h2 id="tituloModalFixo">Novo lançamento fixo</h2>
+            <button type="button" class="row-icon-btn" data-fechar-modal aria-label="Fechar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+            </button>
+        </div>
+
+        <div id="alertasModal"></div>
+
+        <div class="alert alert-info" id="avisoSemContas" style="margin-bottom: 0;" hidden>
+            <span>Cadastre ao menos uma <a href="/contas" class="link-inline">conta</a> antes de criar lançamentos fixos.</span>
+        </div>
+
+        <form id="formFixo" class="form-stack" novalidate>
+            <div class="segmented" role="radiogroup" aria-label="Tipo do lançamento">
+                <button type="button" data-tipo="D" role="radio">Despesa</button>
+                <button type="button" data-tipo="R" role="radio">Receita</button>
+            </div>
+
+            <label class="field">
+                <span>Valor (R$)</span>
+                <input type="number" class="input-amount num" id="valor" step="0.01" min="0.01" max="9999999999.99" required placeholder="0,00" inputmode="decimal" />
+            </label>
+
+            <label class="field">
+                <span>Descrição</span>
+                <input type="text" id="descricao" maxlength="500" required placeholder="Ex.: Salário, Aluguel, Streaming" />
+            </label>
+
+            <div class="form-row-2">
+                <label class="field">
+                    <span>Conta</span>
+                    <select id="contaId" required></select>
+                </label>
+
+                <label class="field">
+                    <span>Categoria</span>
+                    <div class="alert alert-warning" id="avisoSemCategoria" style="margin-bottom: 0; padding: 0.45rem 0.65rem; font-size: 0.78rem;" hidden>
+                        <span>Sem categoria. <a href="/categorias" class="link-inline">Criar</a></span>
+                    </div>
+                    <select id="categoriaId" required></select>
+                </label>
+            </div>
+
+            <label class="field">
+                    <span>Repete</span>
+                    <select id="regra">
+                        <option value="3">No último dia útil do mês</option>
+                        <option value="2">Num dia útil do mês (ex.: 5º)</option>
+                        <option value="1">Num dia fixo do mês</option>
+                        <option value="4">Toda semana</option>
+                    </select>
+                </label>
+
+                <label class="field" id="campoDiaMes" hidden>
+                    <span>Dia do mês</span>
+                    <input type="number" id="diaMes" min="1" max="31" step="1" value="10" inputmode="numeric" />
+                </label>
+
+                <label class="field" id="campoDiaUtil" hidden>
+                    <span>Qual dia útil</span>
+                    <input type="number" id="diaUtil" min="1" max="22" step="1" value="5" inputmode="numeric" />
+                </label>
+
+                <label class="field" id="campoDiaSemana" hidden>
+                    <span>Dia da semana</span>
+                    <select id="diaSemana">
+                        <option value="1">Segunda-feira</option>
+                        <option value="2">Terça-feira</option>
+                        <option value="3">Quarta-feira</option>
+                        <option value="4">Quinta-feira</option>
+                        <option value="5">Sexta-feira</option>
+                        <option value="6">Sábado</option>
+                        <option value="0">Domingo</option>
+                    </select>
+                </label>
+
+            <div class="form-row-2">
+                <label class="field">
+                    <span>Começa em</span>
+                    <input type="date" id="dataInicio" />
+                    <span class="field-hint">Data passada lança as ocorrências desde então</span>
+                </label>
+
+                <label class="field">
+                    <span>Termina em (opcional)</span>
+                    <input type="date" id="dataFim" />
+                </label>
+            </div>
+
+            <div class="field" aria-live="polite">
+                <span>Próximos lançamentos</span>
+                <div class="simulacao-datas" id="simulacao"><span class="badge">—</span></div>
+            </div>
+
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" data-fechar-modal>Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="btnSalvar">Cadastrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts
+{
+    <script src="~/js/pages/fixos.js" asp-append-version="true"></script>
+}

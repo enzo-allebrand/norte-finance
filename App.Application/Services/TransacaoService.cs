@@ -79,6 +79,11 @@ public class TransacaoService : ITransacaoService
             query = query.Where(x => x.DataTransacao < fimExclusivo);
         }
 
+        if (filtro.SemTransferencias)
+        {
+            query = query.Where(x => x.TransferenciaId == null);
+        }
+
         var busca = Texto.Limitar(filtro.Busca?.Trim(), TamanhoBusca);
         if (!string.IsNullOrEmpty(busca))
         {
@@ -293,7 +298,8 @@ public class TransacaoService : ITransacaoService
         return new DadosLancamento(descricao, valor, tipo, data, conta, categoria);
     }
 
-    private static decimal ValidarValor(decimal? valor)
+    // Também usado pelos lançamentos fixos.
+    public static decimal ValidarValor(decimal? valor)
     {
         if (valor is not > 0m)
         {
@@ -394,7 +400,8 @@ public class TransacaoService : ITransacaoService
                 ContaId = x.ContaId,
                 ContaDescricao = x.Conta!.Descricao,
                 CategoriaId = x.CategoriaId,
-                CategoriaDescricao = x.Categoria!.Descricao
+                CategoriaDescricao = x.Categoria!.Descricao,
+                LancamentoFixoId = x.LancamentoFixoId
             })
             .ToList();
 
@@ -410,7 +417,8 @@ public class TransacaoService : ITransacaoService
             ContaId = conta.Id,
             ContaDescricao = conta.Descricao,
             CategoriaId = categoria.Id,
-            CategoriaDescricao = categoria.Descricao
+            CategoriaDescricao = categoria.Descricao,
+            LancamentoFixoId = x.LancamentoFixoId
         };
 
     private static object Resumo(Transacao x)

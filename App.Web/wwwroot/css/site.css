@@ -1792,7 +1792,8 @@ a.feed-title:hover {
     padding: 0.35rem 0.25rem calc(0.4rem + env(safe-area-inset-bottom, 0px));
   }
 
-  .bottom-nav a {
+  .bottom-nav a,
+  .bottom-nav button {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1807,12 +1808,14 @@ a.feed-title:hover {
     transition: color 0.15s ease;
   }
 
-  .bottom-nav a svg {
+  .bottom-nav a svg,
+  .bottom-nav button svg {
     width: 20px;
     height: 20px;
   }
 
-  .bottom-nav a.active {
+  .bottom-nav a.active,
+  .bottom-nav button.active {
     color: var(--primary);
     font-weight: 600;
   }
@@ -1852,6 +1855,7 @@ a.feed-title:hover {
 .filter-pill:focus-visible,
 .topnav a:focus-visible,
 .bottom-nav a:focus-visible,
+.bottom-nav button:focus-visible,
 .segmented button:focus-visible,
 .account-tile:focus-visible,
 .link-action:focus-visible {
@@ -1874,4 +1878,490 @@ a.feed-title:hover {
 
 .skip-link:focus {
   left: 0.5rem;
+}
+
+/* ==========================================================================
+   Navegação: menu "Mais" no celular e topnav com 7 itens
+   ========================================================================== */
+
+.badge-fixo {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary);
+}
+
+.bottom-nav button {
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+@media (min-width: 781px) and (max-width: 1000px) {
+  .topnav a {
+    padding: 0.4rem 0.5rem;
+    font-size: 0.8rem;
+  }
+
+  .user-first-name {
+    display: none;
+  }
+}
+
+.mais-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.mais-menu a,
+.mais-menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.8rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.mais-menu a:hover,
+.mais-menu button:hover,
+.mais-menu a.active {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary);
+}
+
+.mais-menu svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+
+.mais-menu .mais-menu-sair {
+  color: var(--negative);
+}
+
+/* ==========================================================================
+   Lançamentos fixos
+   ========================================================================== */
+
+.fixo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 0.85rem;
+}
+
+.fixo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.fixo-card.fixo-pausado {
+  opacity: 0.62;
+}
+
+.fixo-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.fixo-card-titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.fixo-card-titulo h2 {
+  font-size: 0.98rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fixo-card-titulo .feed-meta {
+  display: block;
+}
+
+.fixo-valor {
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.fixo-regra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.fixo-proxima {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.fixo-proxima strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.simulacao-datas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+}
+
+.simulacao-datas .badge {
+  font-size: 0.75rem;
+}
+
+.intro-texto {
+  font-size: 0.86rem;
+  color: var(--muted);
+  margin: -0.4rem 0 1.1rem;
+  max-width: 640px;
+}
+
+/* ==========================================================================
+   Relatório do extrato (tela + impressão/PDF)
+   ========================================================================== */
+
+.periodos-rapidos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.9rem;
+}
+
+.relatorio-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.relatorio-cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.relatorio-cabecalho h2 {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.relatorio-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+}
+
+.relatorio-gerado {
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-align: right;
+}
+
+.relatorio-secao {
+  margin-top: 1.4rem;
+}
+
+.relatorio-secao h3 {
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 0.65rem;
+}
+
+.categoria-barras {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.categoria-barra-linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.3rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.categoria-barra-linha .nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.categoria-barra-linha .valor {
+  font-weight: 600;
+  text-align: right;
+}
+
+.categoria-barra-trilho {
+  grid-column: 1 / -1;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  overflow: hidden;
+}
+
+.categoria-barra-preenchida {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--negative);
+}
+
+.categoria-barra-preenchida.receita {
+  background: var(--positive);
+}
+
+.relatorio-colunas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.tabela-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tabela-relatorio {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.tabela-relatorio th,
+.tabela-relatorio td {
+  padding: 0.55rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tabela-relatorio th {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  background: var(--surface-subtle);
+}
+
+.tabela-relatorio td.descricao {
+  white-space: normal;
+  min-width: 180px;
+}
+
+.tabela-relatorio .num {
+  text-align: right;
+}
+
+.tabela-relatorio tfoot td {
+  font-weight: 700;
+  border-bottom: none;
+}
+
+.so-impressao {
+  display: none;
+}
+
+@media (max-width: 780px) {
+  .relatorio-colunas {
+    grid-template-columns: 1fr;
+  }
+
+  .relatorio-gerado {
+    text-align: left;
+  }
+
+  .relatorio-acoes .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .fixo-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  :root,
+  [data-theme='dark'] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-subtle: #f1f3f6;
+    --text: #111111;
+    --text-secondary: #333333;
+    --muted: #555555;
+    --border: #d6dae1;
+    --positive: #15803d;
+    --negative: #b91c1c;
+    --primary: #1e40af;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  .topbar,
+  .bottom-nav,
+  .skip-link,
+  .nao-imprimir,
+  #alertas {
+    display: none !important;
+  }
+
+  .so-impressao {
+    display: block;
+  }
+
+  .container {
+    max-width: none;
+    padding: 0 !important;
+  }
+
+  .card {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+
+  .tabela-wrap {
+    overflow: visible;
+  }
+
+  .tabela-relatorio tr {
+    page-break-inside: avoid;
+  }
+
+  .categoria-barra-trilho,
+  .categoria-barra-preenchida {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+/* Celular estreito: resumo em linhas (rótulo à esquerda, valor à direita) para nunca cortar o valor. */
+@media (max-width: 480px) {
+  .summary-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-strip-item {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.6rem 0.9rem;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .summary-strip-item:last-child {
+    border-bottom: none;
+  }
+
+  .summary-strip-item span {
+    font-size: 0.8rem;
+  }
+}
+
+/* Lançamentos do relatório no celular: cada linha vira um cartão (descrição + valor, depois data · categoria · conta). */
+@media screen and (max-width: 600px) {
+  .tabela-lancamentos thead {
+    display: none;
+  }
+
+  .tabela-lancamentos tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "descricao valor"
+      "meta meta";
+    gap: 0.15rem 0.75rem;
+    padding: 0.65rem 0.1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tabela-lancamentos tbody td {
+    padding: 0;
+    border: none;
+    white-space: normal;
+  }
+
+  .tabela-lancamentos td.descricao {
+    grid-area: descricao;
+    min-width: 0;
+    font-weight: 500;
+  }
+
+  .tabela-lancamentos td.col-valor {
+    grid-area: valor;
+    font-weight: 600;
+  }
+
+  .tabela-lancamentos td.col-meta {
+    grid-area: meta;
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+
+  .tabela-lancamentos td.col-data,
+  .tabela-lancamentos td.col-categoria,
+  .tabela-lancamentos td.col-conta {
+    display: none;
+  }
+
+  .tabela-lancamentos tfoot tr {
+    display: flex;
+    justify-content: space-between;
+    padding-top: 0.65rem;
+  }
+
+  .tabela-lancamentos tfoot td {
+    padding: 0;
+  }
+}
+
+.tabela-lancamentos td.col-meta {
+  display: none;
+}
+
+@media screen and (max-width: 600px) {
+  .tabela-lancamentos td.col-meta {
+    display: block;
+  }
 }

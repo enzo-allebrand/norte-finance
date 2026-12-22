@@ -113,6 +113,49 @@ namespace App.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "LancamentoFixo",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "integer", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    Descricao = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    Valor = table.Column<decimal>(type: "numeric(12,2)", precision: 12, scale: 2, nullable: false),
+                    Tipo = table.Column<string>(type: "character varying(1)", maxLength: 1, nullable: false),
+                    ContaId = table.Column<int>(type: "integer", nullable: false),
+                    CategoriaId = table.Column<int>(type: "integer", nullable: false),
+                    Regra = table.Column<int>(type: "integer", nullable: false),
+                    Dia = table.Column<int>(type: "integer", nullable: false),
+                    DataInicio = table.Column<DateOnly>(type: "date", nullable: false),
+                    DataFim = table.Column<DateOnly>(type: "date", nullable: true),
+                    UltimaOcorrencia = table.Column<DateOnly>(type: "date", nullable: true),
+                    Ativo = table.Column<bool>(type: "boolean", nullable: false),
+                    UsuarioId = table.Column<int>(type: "integer", nullable: false),
+                    DataCriacao = table.Column<DateTime>(type: "timestamp without time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_LancamentoFixo", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_LancamentoFixo_Categoria_CategoriaId",
+                        column: x => x.CategoriaId,
+                        principalTable: "Categoria",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_LancamentoFixo_Conta_ContaId",
+                        column: x => x.ContaId,
+                        principalTable: "Conta",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_LancamentoFixo_Usuario_UsuarioId",
+                        column: x => x.UsuarioId,
+                        principalTable: "Usuario",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Transacao",
                 columns: table => new
                 {
@@ -126,6 +169,7 @@ namespace App.Persistence.Migrations
                     ContaId = table.Column<int>(type: "integer", nullable: false),
                     CategoriaId = table.Column<int>(type: "integer", nullable: false),
                     UsuarioId = table.Column<int>(type: "integer", nullable: false),
+                    LancamentoFixoId = table.Column<int>(type: "integer", nullable: true),
                     DataCriacao = table.Column<DateTime>(type: "timestamp without time zone", nullable: false)
                 },
                 constraints: table =>
@@ -144,6 +188,12 @@ namespace App.Persistence.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
+                        name: "FK_Transacao_LancamentoFixo_LancamentoFixoId",
+                        column: x => x.LancamentoFixoId,
+                        principalTable: "LancamentoFixo",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.SetNull);
+                    table.ForeignKey(
                         name: "FK_Transacao_Usuario_UsuarioId",
                         column: x => x.UsuarioId,
                         principalTable: "Usuario",
@@ -159,6 +209,26 @@ namespace App.Persistence.Migrations
             migrationBuilder.CreateIndex(
                 name: "IX_Conta_UsuarioId",
                 table: "Conta",
+                column: "UsuarioId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LancamentoFixo_Ativo",
+                table: "LancamentoFixo",
+                column: "Ativo");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LancamentoFixo_CategoriaId",
+                table: "LancamentoFixo",
+                column: "CategoriaId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LancamentoFixo_ContaId",
+                table: "LancamentoFixo",
+                column: "ContaId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LancamentoFixo_UsuarioId",
+                table: "LancamentoFixo",
                 column: "UsuarioId");
 
             migrationBuilder.CreateIndex(
@@ -193,6 +263,12 @@ namespace App.Persistence.Migrations
                 column: "ContaId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Transacao_LancamentoFixoId_DataTransacao",
+                table: "Transacao",
+                columns: new[] { "LancamentoFixoId", "DataTransacao" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Transacao_TransferenciaId",
                 table: "Transacao",
                 column: "TransferenciaId");
@@ -220,6 +296,9 @@ namespace App.Persistence.Migrations
 
             migrationBuilder.DropTable(
                 name: "Transacao");
+
+            migrationBuilder.DropTable(
+                name: "LancamentoFixo");
 
             migrationBuilder.DropTable(
                 name: "Categoria");
