@@ -222,6 +222,8 @@ Em desenvolvimento o documento OpenAPI fica em `/openapi/v1.json`.
 - `RegraNegocioException` → HTTP 400, `status: "aviso"`, mensagem original (alerta amarelo na tela).
 - Sessão inválida → 401 (o front volta para o login). Sem permissão → 403 `acesso_negado`.
 - Índice único violado em corrida (ex.: dois cadastros com o mesmo e-mail) → 409 com mensagem amigável.
+- Registro alterado/excluído por outra operação no meio da requisição (versão `xmin` do lançamento fixo, linha já
+  removida, FK para algo excluído agora há pouco) → 409 pedindo para atualizar a página.
 - **Qualquer outro erro** → 500 com mensagem genérica e um **código** (ex.: `FFC8ST9C`) gravado no `LogErro`
   com rota, parâmetros (senha/token mascarados) e stack trace. O front mostra "(Código: …)".
 - `LogOperacoes` registra login (inclusive recusado), cadastro e toda inclusão/alteração/exclusão, com o
@@ -371,6 +373,8 @@ docker exec postgres pg_dump -U postgres -Fc norte_finance > backup_norte_financ
 - [`docs/estudo-integracao-bancaria.md`](docs/estudo-integracao-bancaria.md) — estudo de como fazer as
   movimentações dos bancos (Pix no PicPay, Nubank, Inter, Mercado Pago...) entrarem sozinhas no app: Open Finance,
   agregadores (Pluggy, Belvo), APIs dos bancos e alternativas caseiras, com recomendação em fases.
+- [`.agents/skills/finance/SKILL.md`](.agents/skills/finance/SKILL.md) — skill para assistentes de IA (Antigravity
+  e compatíveis): arquitetura, convenções, pegadinhas, checklist de funcionalidade nova e regras de commit/deploy.
 
 ---
 

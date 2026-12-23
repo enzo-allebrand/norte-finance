@@ -40,6 +40,19 @@ public class DashboardServiceTests
     }
 
     [Fact]
+    public void Resumo_SomaOsLancamentosUmaVezSo()
+    {
+        var transacaoService = Substitute.For<ITransacaoService>();
+        transacaoService.AgregarSaldos(Cenario.Usuario).Returns([]);
+        transacaoService.ListarUltimas(Arg.Any<App.Domain.DTO.Auth.AuthData>(), Arg.Any<int>()).Returns([]);
+        var contaService = new ContaService(_cenario.Contas, _cenario.Transacoes, _cenario.Fixos, transacaoService, Substitute.For<ILogService>());
+
+        new DashboardService(contaService, transacaoService).Resumo(MockHelper.Auth());
+
+        transacaoService.Received(1).AgregarSaldos(Cenario.Usuario);
+    }
+
+    [Fact]
     public void Resumo_LimitaAsUltimasMovimentacoes()
     {
         for (var i = 1; i <= 12; i++)

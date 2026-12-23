@@ -72,8 +72,13 @@ public class LancamentoFixoService : ILancamentoFixoService
         };
         Aplicar(fixo, dados);
 
-        _fixoRepository.Insert(fixo);
-        var gerados = GerarDoFixo(fixo, hoje);
+        // Cadastro e ocorrências já vencidas juntos: se a geração falhar, o fixo não fica salvo pela metade
+        // (o usuário tentaria de novo e teria dois fixos iguais).
+        var gerados = _unitOfWork.ExecuteInTransaction(() =>
+        {
+            _fixoRepository.Insert(fixo);
+            return GerarDoFixo(fixo, hoje);
+        });
 
         _logService.InsereLog(auth,
             $"Cadastrou o lançamento fixo {fixo.Id} ({fixo.Descricao}, {Recorrencia.Descrever(fixo.Regra, fixo.Dia).ToLowerInvariant()}). Lançamentos gerados na hora: {gerados}.",
@@ -89,11 +94,7 @@ public class LancamentoFixoService : ILancamentoFixoService
         var dados = Validar(request, auth, hoje, fixo.DataInicio);
 
         Aplicar(fixo, dados);
-        _fixoRepository.Update(fixo);
-        if (fixo.Ativo)
-        {
-            GerarDoFixo(fixo, hoje);
-        }
+        SalvarEGerar(fixo, hoje);
 
         _logService.InsereLog(auth, $"Alterou o lançamento fixo {fixo.Id} ({fixo.Descricao}).", ip,
             antes: antes, depois: JsonLog.Serializar(Resumo(fixo)));
@@ -116,11 +117,7 @@ public class LancamentoFixoService : ILancamentoFixoService
         }
 
         fixo.Ativo = ativo;
-        _fixoRepository.Update(fixo);
-        if (ativo)
-        {
-            GerarDoFixo(fixo, hoje);
-        }
+        SalvarEGerar(fixo, hoje);
 
         _logService.InsereLog(auth, $"{(ativo ? "Reativou" : "Pausou")} o lançamento fixo {fixo.Id} ({fixo.Descricao}).", ip);
 
@@ -154,19 +151,48 @@ public class LancamentoFixoService : ILancamentoFixoService
 
     public int GerarPendentes(DateOnly hoje)
     {
+        // Só os que podem ter ocorrência pendente: já processados até hoje ou encerrados ficam de fora.
+        var pendentes = _fixoRepository
+            .Query(x => x.Ativo
+                        && x.DataInicio <= hoje
+                        && (x.UltimaOcorrencia == null
+                            || (x.UltimaOcorrencia < hoje && (x.DataFim == null || x.UltimaOcorrencia < x.DataFim))))
+            .OrderBy(x => x.Id)
+            .Select(x => new { x.Id, x.UsuarioId })
+            .ToList();
+
         var total = 0;
-        foreach (var fixo in _fixoRepository.Query(x => x.Ativo).OrderBy(x => x.Id).ToList())
+        foreach (var pendente in pendentes)
         {
             try
             {
-                total += GerarDoFixo(fixo, hoje);
+                // Relido um a um (e não da lista acima): o usuário pode ter alterado, pausado ou excluído o fixo
+                // enquanto a rotina passava pelos anteriores. A Versao (xmin) cobre o intervalo que sobra.
+                var fixo = _fixoRepository.Query(x => x.Id == pendente.Id && x.Ativo).FirstOrDefault();
+                if (fixo is not null)
+                {
+                    total += GerarDoFixo(fixo, hoje);
+                }
             }
             catch (Exception ex)
             {
-                _logErroService.RegistrarInterno(ex, new AuthData(fixo.UsuarioId, TipoUsuario.Usuario));
+                _logErroService.RegistrarInterno(ex, new AuthData(pendente.UsuarioId, TipoUsuario.Usuario));
             }
         }
         return total;
+    }
+
+    // Alteração do usuário + ocorrências vencidas (se ativo) na mesma transação.
+    private void SalvarEGerar(LancamentoFixo fixo, DateOnly hoje)
+    {
+        _unitOfWork.ExecuteInTransaction(() =>
+        {
+            _fixoRepository.Update(fixo);
+            if (fixo.Ativo)
+            {
+                GerarDoFixo(fixo, hoje);
+            }
+        });
     }
 
     // Gera as ocorrências entre a última processada e hoje (ou a data final) e avança UltimaOcorrencia,

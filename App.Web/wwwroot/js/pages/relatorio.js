@@ -1,6 +1,7 @@
 // Relatório do extrato: filtros (vindos do extrato pela query string ou atalhos de período), totais, gráfico
 // de barras por categoria, mês a mês e lista. Imprimir/PDF pelo navegador (CSS @media print) e CSV local.
 let relatorioAtual = null;
+const sequenciaRelatorios = criarSequenciaBuscas();
 
 $(function () {
     const qs = new URLSearchParams(window.location.search);
@@ -100,16 +101,25 @@ async function gerar() {
     });
     window.history.replaceState(null, '', '/relatorio' + (params.toString() ? '?' + params.toString() : ''));
 
+    const geracao = sequenciaRelatorios.proxima();
     try {
-        relatorioAtual = await Relatorio_Extrato(filtro);
+        const relatorio = await Relatorio_Extrato(filtro);
+        if (!sequenciaRelatorios.ehUltima(geracao)) {
+            return;
+        }
+        relatorioAtual = relatorio;
         renderizar(relatorioAtual);
         $('#btnImprimir, #btnCsv').prop('disabled', relatorioAtual.quantidade === 0);
     } catch (erro) {
-        $('#relatorio').oculto(true);
-        mostrarErroApi('#alertas', erro, 'Não foi possível gerar o relatório.');
+        if (sequenciaRelatorios.ehUltima(geracao)) {
+            $('#relatorio').oculto(true);
+            mostrarErroApi('#alertas', erro, 'Não foi possível gerar o relatório.');
+        }
     } finally {
-        $('#carregando').oculto(true);
-        $('#btnGerar').prop('disabled', false);
+        if (sequenciaRelatorios.ehUltima(geracao)) {
+            $('#carregando').oculto(true);
+            $('#btnGerar').prop('disabled', false);
+        }
     }
 }
 

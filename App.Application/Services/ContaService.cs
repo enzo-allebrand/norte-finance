@@ -34,12 +34,15 @@ public class ContaService : IContaService
     }
 
     public List<ContaSaldoDTO> Listar(AuthData auth)
-    {
-        var contas = _contaRepository.Query(x => x.UsuarioId == auth.IdUsuario).OrderBy(x => x.Id).ToList();
-        var agregados = _transacaoService.AgregarSaldos(auth.IdUsuario);
+        => Listar(auth, _transacaoService.AgregarSaldos(auth.IdUsuario));
 
-        return contas.Select(conta => MontarSaldo(conta, agregados)).ToList();
-    }
+    public List<ContaSaldoDTO> Listar(AuthData auth, IReadOnlyCollection<SaldoAgregadoDTO> agregados)
+        => _contaRepository
+            .Query(x => x.UsuarioId == auth.IdUsuario)
+            .OrderBy(x => x.Id)
+            .AsEnumerable()
+            .Select(conta => MontarSaldo(conta, agregados))
+            .ToList();
 
     public ContaSaldoDTO Incluir(ContaRequestDTO request, AuthData auth, string? ip)
     {

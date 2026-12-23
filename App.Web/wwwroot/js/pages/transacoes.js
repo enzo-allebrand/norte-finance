@@ -87,6 +87,8 @@ function preencherSelectsFiltro() {
     $('#filtroCategoria').html('<option value="">Todas as categorias</option>' + opcoesCategorias);
 }
 
+const sequenciaBuscas = criarSequenciaBuscas();
+
 async function buscarTransacoes(silencioso) {
     sincronizarCamposFiltro();
     if (!silencioso) {
@@ -94,13 +96,22 @@ async function buscarTransacoes(silencioso) {
         $('#vazio, #listaTransacoes').oculto(true);
     }
 
+    const busca = sequenciaBuscas.proxima();
     try {
-        estado.transacoes = await Transacao_Listar(estado.filtro);
+        const transacoes = await Transacao_Listar(estado.filtro);
+        if (!sequenciaBuscas.ehUltima(busca)) {
+            return;
+        }
+        estado.transacoes = transacoes;
         renderizarLista();
     } catch (erro) {
-        mostrarErroApi('#alertas', erro, 'Erro ao buscar lançamentos.');
+        if (sequenciaBuscas.ehUltima(busca)) {
+            mostrarErroApi('#alertas', erro, 'Erro ao buscar lançamentos.');
+        }
     } finally {
-        $('#carregando').oculto(true);
+        if (sequenciaBuscas.ehUltima(busca)) {
+            $('#carregando').oculto(true);
+        }
     }
 }
 

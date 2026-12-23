@@ -38,6 +38,10 @@ public class UnitOfWork : IUnitOfWork
         catch
         {
             transaction.Rollback();
+            // O que falhou continua no ChangeTracker (Added/Modified) e o próximo SaveChanges do mesmo
+            // contexto tentaria gravar de novo. Ex.: na rotina de lançamentos fixos (um contexto para todos),
+            // a falha de um fixo derrubaria os seguintes.
+            _context.ChangeTracker.Clear();
             throw;
         }
     }

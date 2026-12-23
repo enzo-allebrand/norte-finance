@@ -10,6 +10,7 @@ const estadoFixos = {
 };
 
 let _temporizadorSimulacao = null;
+const sequenciaSimulacoes = criarSequenciaBuscas();
 
 $(function () {
     $('#btnNovo, #btnPrimeiro').on('click', () => abrirFormulario(null));
@@ -206,6 +207,7 @@ function agendarSimulacao() {
 }
 
 async function simular() {
+    const simulacao = sequenciaSimulacoes.proxima();
     const dia = diaSelecionado();
     if (dia === null) {
         $('#simulacao').html('<span class="badge">Informe o dia</span>');
@@ -214,10 +216,15 @@ async function simular() {
 
     try {
         const resultado = await LancamentoFixo_Simular(regraSelecionada(), dia, $('#dataInicio').val() || null);
+        if (!sequenciaSimulacoes.ehUltima(simulacao)) {
+            return;
+        }
         const datas = resultado.proximasDatas.map(d => `<span class="badge">${formatarData(d)}</span>`).join('');
         $('#simulacao').html(datas || '<span class="badge">Sem datas</span>');
     } catch (erro) {
-        $('#simulacao').html(`<span class="badge badge-expense">${escaparHTML(extrairMensagemErro(erro, 'Regra inválida'))}</span>`);
+        if (sequenciaSimulacoes.ehUltima(simulacao)) {
+            $('#simulacao').html(`<span class="badge badge-expense">${escaparHTML(extrairMensagemErro(erro, 'Regra inválida'))}</span>`);
+        }
     }
 }
 

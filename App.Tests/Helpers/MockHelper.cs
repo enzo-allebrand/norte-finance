@@ -24,6 +24,7 @@ public static class MockHelper
         var uow = Substitute.For<IUnitOfWork>();
         uow.When(x => x.ExecuteInTransaction(Arg.Any<Action>())).Do(c => c.Arg<Action>()());
         uow.ExecuteInTransaction(Arg.Any<Func<List<Transacao>>>()).Returns(c => c.Arg<Func<List<Transacao>>>()());
+        uow.ExecuteInTransaction(Arg.Any<Func<int>>()).Returns(c => c.Arg<Func<int>>()());
         return uow;
     }
 

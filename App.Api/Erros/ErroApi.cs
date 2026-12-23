@@ -16,12 +16,15 @@ namespace App.Api.Erros;
 //  - NaoAutenticadoException: 401, status "error", sem log.
 //  - AcessoNegadoException: 403, status "acesso_negado", sem log.
 //  - índice único violado (corrida entre requisições): 409, aviso com a mensagem da action, sem log.
+//  - registro alterado/excluído por outra operação no meio do caminho (Versao/xmin, linha já removida ou
+//    FK para algo excluído agora há pouco): 409, aviso para atualizar a tela, sem log.
 //  - demais: 500, mensagem genérica + código do LogErro (detalhe só no log; em Development a mensagem real).
 public class ErroApi
 {
     public const string MensagemGenerica = "Ocorreu um erro inesperado ao processar a solicitação.";
     public const string MensagemConflitoPadrao = "Já existe um registro conflitante com os dados informados. Atualize e tente novamente.";
     public const string MensagemRequisicaoInvalida = "Requisição inválida ou arquivo acima do limite permitido.";
+    public const string MensagemRegistroAlterado = "Os dados foram alterados por outra operação ao mesmo tempo. Atualize a página e tente novamente.";
 
     private readonly ILogErroService _logErroService;
     private readonly JwtIssuerOptions _jwtOptions;
@@ -44,6 +47,8 @@ public class ErroApi
             NaoAutenticadoException => (StatusCodes.Status401Unauthorized, RetornoApi.Erro(erro.Message)),
             AcessoNegadoException => (StatusCodes.Status403Forbidden, RetornoApi.AcessoNegado(erro.Message)),
             BadHttpRequestException => (StatusCodes.Status400BadRequest, RetornoApi.Aviso(MensagemRequisicaoInvalida)),
+            DbUpdateConcurrencyException or DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } }
+                => (StatusCodes.Status409Conflict, RetornoApi.Aviso(MensagemRegistroAlterado)),
             DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } }
                 => (StatusCodes.Status409Conflict, RetornoApi.Aviso(mensagemConflito ?? MensagemConflitoPadrao)),
             _ => (StatusCodes.Status500InternalServerError, ErroReal(ex, erro, httpContext))

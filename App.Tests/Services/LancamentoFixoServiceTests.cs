@@ -76,6 +76,20 @@ public class LancamentoFixoServiceTests
     }
 
     [Fact]
+    public void GerarPendentes_FixoJaProcessadoHojeOuEncerradoNemEGravado()
+    {
+        Salario(new DateOnly(2026, 1, 1));
+        var encerrado = Salario(new DateOnly(2026, 1, 1), fim: new DateOnly(2026, 1, 31));
+        encerrado.Id = 51;
+        _service.GerarPendentes(new DateOnly(2026, 2, 27));
+        var gravacoes = _cenario.Fixos.QuantidadeSaves;
+
+        _service.GerarPendentes(new DateOnly(2026, 2, 27));
+
+        Assert.Equal(gravacoes, _cenario.Fixos.QuantidadeSaves);
+    }
+
+    [Fact]
     public void GerarPendentes_LancamentoExcluidoPeloUsuarioNaoVolta()
     {
         Salario(new DateOnly(2026, 1, 1));

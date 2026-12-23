@@ -76,6 +76,8 @@ public class AppDbContext : DbContext
             entity.Property(x => x.Valor).HasPrecision(12, 2);
             entity.Property(x => x.Tipo).HasConversion(CodigoTransacao()).HasMaxLength(1).IsRequired();
             entity.Property(x => x.Regra).HasConversion<int>();
+            // uint + IsRowVersion = coluna de sistema xmin (não cria coluna).
+            entity.Property(x => x.Versao).IsRowVersion();
             entity.HasIndex(x => x.UsuarioId);
             entity.HasIndex(x => x.Ativo);
             entity.HasOne(x => x.Conta).WithMany().HasForeignKey(x => x.ContaId).OnDelete(DeleteBehavior.Restrict);

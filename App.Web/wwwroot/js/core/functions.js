@@ -294,6 +294,18 @@ function confirmarAcao({ titulo = 'Confirmar ação', mensagem = '', textoConfir
     });
 }
 
+/* ===== Buscas seguidas ===== */
+
+// Filtro trocado antes da busca anterior voltar: as respostas podem chegar fora de ordem e a mais antiga
+// sobrescreveria a tela. Uso: const busca = sequencia.proxima(); ...await...; if (!sequencia.ehUltima(busca)) return;
+function criarSequenciaBuscas() {
+    let ultima = 0;
+    return {
+        proxima: () => ++ultima,
+        ehUltima: numero => numero === ultima
+    };
+}
+
 /* ===== Botão com carregamento ===== */
 
 function definirBotaoCarregando($botao, carregando, textoCarregando) {

@@ -24,4 +24,8 @@ public class LancamentoFixo
     public int UsuarioId { get; set; }
     public Usuario? Usuario { get; set; }
     public DateTime DataCriacao { get; set; }
+
+    // Controle de concorrência (xmin do PostgreSQL): a rotina e o usuário podem gravar o mesmo fixo ao mesmo
+    // tempo; quem gravar com a versão antiga recebe DbUpdateConcurrencyException em vez de sobrescrever.
+    public uint Versao { get; set; }
 }

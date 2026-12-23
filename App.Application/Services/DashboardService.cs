@@ -21,12 +21,12 @@ public class DashboardService : IDashboardService
 
     public DashboardResumoDTO Resumo(AuthData auth)
     {
-        var contas = _contaService.Listar(auth);
+        // Uma consulta de agregados para os saldos das contas e para os totais.
+        var agregados = _transacaoService.AgregarSaldos(auth.IdUsuario);
+        var contas = _contaService.Listar(auth, agregados);
 
         // Transferência entre contas não é entrada nem saída de dinheiro: fica fora dos totais.
-        var semTransferencias = _transacaoService.AgregarSaldos(auth.IdUsuario)
-            .Where(x => !x.Transferencia)
-            .ToList();
+        var semTransferencias = agregados.Where(x => !x.Transferencia).ToList();
 
         return new DashboardResumoDTO
         {
