@@ -37,7 +37,7 @@ Produção: **https://financeiro.enzoallebrand.dev.br**
 
 | Tela | O que faz |
 | :--- | :--- |
-| **Entrar / Criar conta** (`/login`) | Login por e-mail e senha, com "Mantenha-me conectado". O cadastro já cria as categorias padrão (Salário, Freelance, Alimentação, Moradia, Transporte, Lazer e Transferência) e entra logado. |
+| **Entrar / Criar conta** (`/login`) | Login por e-mail e senha, com "Mantenha-me conectado". O cadastro entra logado; a conta começa vazia (o banco não tem dados pré-cadastrados) e a categoria "Transferência" é criada sozinha na primeira transferência. |
 | **Início** (`/`) | Saldo total, entradas e saídas (sem contar transferências), barra de proporção, saldo de cada conta e as 8 últimas movimentações. Botão para ocultar os valores (fica salvo no navegador). |
 | **Extrato** (`/transacoes`) | Lista de lançamentos com busca, filtro por tipo (entradas/saídas), conta, categoria e período, chips dos filtros ativos e resumo do que está filtrado. Novo lançamento, edição e exclusão. Aceita `?contaId=`, `?categoriaId=` e `?novo=1`. |
 | **Transferir** (`/transferencia`) | Transferência entre duas contas com prévia do saldo de cada uma antes de confirmar e aviso de saldo negativo. Descrição, categoria e data opcionais. |

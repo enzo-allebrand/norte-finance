@@ -13,19 +13,18 @@ namespace App.Tests.Services;
 public class UsuarioServiceTests
 {
     private readonly RepositorioFake<Usuario> _usuarios = new();
-    private readonly RepositorioFake<Categoria> _categorias = new();
     private readonly UsuarioService _service;
 
     public UsuarioServiceTests()
     {
-        _service = new UsuarioService(_usuarios, _categorias, MockHelper.CriarUnitOfWork(), Substitute.For<ILogService>());
+        _service = new UsuarioService(_usuarios, Substitute.For<ILogService>());
     }
 
     private static CadastrarUsuarioRequestDTO Cadastro(string email = "Enzo@Email.com ")
         => new() { Nome = " Enzo Allebrand ", Email = email, Senha = "segredo123" };
 
     [Fact]
-    public void Cadastrar_NormalizaEmailGuardaHashECriaCategoriasPadrao()
+    public void Cadastrar_NormalizaEmailEGuardaHash()
     {
         var resultado = _service.Cadastrar(Cadastro(), null);
 
@@ -34,10 +33,6 @@ public class UsuarioServiceTests
         Assert.Equal("Enzo Allebrand", usuario.Nome);
         Assert.NotEqual("segredo123", usuario.SenhaHash);
         Assert.True(Criptografia.VerificarHash("segredo123", usuario.SenhaHash, out _));
-
-        Assert.Equal(UsuarioService.CategoriasPadrao.Count, _categorias.Dados.Count);
-        Assert.All(_categorias.Dados, c => Assert.Equal(usuario.Id, c.UsuarioId));
-        Assert.Contains(_categorias.Dados, c => c.Descricao == CategoriaService.DescricaoTransferencia);
 
         Assert.Equal(usuario.Id, resultado.Auth.IdUsuario);
         Assert.Equal("enzo@email.com", resultado.Usuario.Email);
