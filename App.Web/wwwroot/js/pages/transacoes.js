@@ -1,12 +1,17 @@
 // Extrato: filtros, resumo do período filtrado, lançamentos (novo/editar/excluir).
 // Query string aceita: contaId, categoriaId (filtros iniciais) e novo=1 (abre o formulário).
+const TAMANHO_PAGINA = 50;
+const MAXIMO_PAGINA = 500;
+
 const estado = {
     contas: [],
     categorias: [],
     transacoes: [],
-    editandoId: null,
-    tipo: 'D',
-    filtro: { contaId: '', categoriaId: '', tipo: '', dataInicio: '', dataFim: '', busca: '' }
+    // Do filtro inteiro, não só do que já foi carregado.
+    totais: { quantidade: 0, totalReceitas: 0, totalDespesas: 0 },
+    buscando: false,
+    carregandoMais: false,
+    filtro: { contaId: '', categoriaId: '', tipo: '', dataInicio: '', dataFim: '', busca: '', futuros: false }
 };
 
 $(function () {
@@ -14,7 +19,12 @@ $(function () {
     estado.filtro.categoriaId = obterParametroUrl('categoriaId') || '';
 
     $('#btnNovo, #btnRegistrarVazio').on('click', abrirNovo);
+    $('#btnCarregarMais').on('click', carregarMais);
     $('#btnFiltros').on('click', alternarPainelFiltros);
+    $('#btnFuturos').on('click', () => {
+        estado.filtro.futuros = !estado.filtro.futuros;
+        buscarTransacoes();
+    });
     $('#btnAplicarFiltros').on('click', buscarTransacoes);
     $('#btnLimparFiltrosPainel, #btnLimparFiltrosVazio').on('click', limparFiltros);
 
@@ -47,17 +57,9 @@ $(function () {
         solicitarExclusao(Number($(this).data('excluir')));
     });
 
-    $('#modalLancamento [data-tipo]').on('click', function () {
-        alterarTipo(String($(this).data('tipo')));
-    });
-    $('#modalLancamento [data-fechar-modal]').on('click', () => fecharModal('#modalLancamento'));
-    $('#modalLancamento').on('modal:fechado', () => {
-        estado.editandoId = null;
-        renderizarLista();
-    });
-    $('#formLancamento').on('submit', function (evento) {
-        evento.preventDefault();
-        salvar();
+    configurarFormLancamento({
+        aoSalvar: concluirAlteracao,
+        aoFechar: renderizarLista
     });
 
     carregarBaseETransacoes(obterParametroUrl('novo') === '1');
@@ -69,6 +71,7 @@ async function carregarBaseETransacoes(abrirFormulario) {
         estado.contas = contas;
         estado.categorias = categorias;
         preencherSelectsFiltro();
+        $('#btnNovo, #btnRegistrarVazio').prop('disabled', false);
         await buscarTransacoes();
 
         if (abrirFormulario) {
@@ -81,13 +84,17 @@ async function carregarBaseETransacoes(abrirFormulario) {
 }
 
 function preencherSelectsFiltro() {
-    const opcoesContas = estado.contas.map(c => `<option value="${c.id}">${escaparHTML(c.descricao)}</option>`).join('');
-    const opcoesCategorias = estado.categorias.map(c => `<option value="${c.id}">${escaparHTML(c.descricao)}</option>`).join('');
-    $('#filtroConta').html('<option value="">Todas as contas</option>' + opcoesContas);
-    $('#filtroCategoria').html('<option value="">Todas as categorias</option>' + opcoesCategorias);
+    $('#filtroConta').html('<option value="">Todas as contas</option>' + htmlOpcoes(estado.contas));
+    $('#filtroCategoria').html('<option value="">Todas as categorias</option>' + htmlOpcoes(estado.categorias));
 }
 
 const sequenciaBuscas = criarSequenciaBuscas();
+
+// Sem data final, o extrato vai até hoje; "Futuros" inclui as próximas parcelas do cartão.
+function filtroParaApi() {
+    const { futuros, ...filtro } = estado.filtro;
+    return { ...filtro, semFuturos: !futuros };
+}
 
 async function buscarTransacoes(silencioso) {
     sincronizarCamposFiltro();
@@ -97,12 +104,20 @@ async function buscarTransacoes(silencioso) {
     }
 
     const busca = sequenciaBuscas.proxima();
+    // "Carregar mais" no meio de uma busca somaria a página nova à lista antiga.
+    estado.buscando = true;
+    atualizarBotaoMais();
     try {
-        const transacoes = await Transacao_Listar(estado.filtro);
+        // Atualização silenciosa: traz de volta tudo que já estava na tela.
+        const tamanho = silencioso
+            ? Math.min(MAXIMO_PAGINA, Math.max(TAMANHO_PAGINA, Math.ceil(estado.transacoes.length / TAMANHO_PAGINA) * TAMANHO_PAGINA))
+            : TAMANHO_PAGINA;
+        const pagina = await Transacao_Listar(filtroParaApi(), 1, tamanho);
         if (!sequenciaBuscas.ehUltima(busca)) {
             return;
         }
-        estado.transacoes = transacoes;
+        estado.transacoes = pagina.itens;
+        estado.totais = pagina;
         renderizarLista();
     } catch (erro) {
         if (sequenciaBuscas.ehUltima(busca)) {
@@ -111,7 +126,46 @@ async function buscarTransacoes(silencioso) {
     } finally {
         if (sequenciaBuscas.ehUltima(busca)) {
             $('#carregando').oculto(true);
+            estado.buscando = false;
+            atualizarBotaoMais();
         }
+    }
+}
+
+function atualizarBotaoMais() {
+    $('#btnCarregarMais').prop('disabled', estado.buscando || estado.carregandoMais);
+}
+
+async function carregarMais() {
+    if (estado.buscando || estado.carregandoMais) {
+        return;
+    }
+    estado.carregandoMais = true;
+    const busca = sequenciaBuscas.proxima();
+    const $botao = $('#btnCarregarMais');
+    definirBotaoCarregando($botao, true, 'Carregando...');
+    try {
+        const pagina = await Transacao_Listar(filtroParaApi(), Math.floor(estado.transacoes.length / TAMANHO_PAGINA) + 1, TAMANHO_PAGINA);
+        if (sequenciaBuscas.ehUltima(busca)) {
+            // Lançamento excluído em outra tela puxa as páginas para trás e pularia itens: busca tudo de novo.
+            if (pagina.quantidade < estado.totais.quantidade) {
+                await buscarTransacoes(true);
+                return;
+            }
+            // Lançamento criado em outra tela desloca as páginas: não repete o que já está aqui.
+            const conhecidos = new Set(estado.transacoes.map(t => t.id));
+            estado.transacoes = estado.transacoes.concat(pagina.itens.filter(t => !conhecidos.has(t.id)));
+            estado.totais = pagina;
+            renderizarLista();
+        }
+    } catch (erro) {
+        if (sequenciaBuscas.ehUltima(busca)) {
+            mostrarErroApi('#alertas', erro, 'Erro ao carregar mais lançamentos.');
+        }
+    } finally {
+        definirBotaoCarregando($botao, false);
+        estado.carregandoMais = false;
+        atualizarBotaoMais();
     }
 }
 
@@ -134,7 +188,7 @@ function alternarPainelFiltros() {
 }
 
 function limparFiltros() {
-    estado.filtro = { contaId: '', categoriaId: '', tipo: '', dataInicio: '', dataFim: '', busca: '' };
+    estado.filtro = { contaId: '', categoriaId: '', tipo: '', dataInicio: '', dataFim: '', busca: '', futuros: false };
     buscarTransacoes();
 }
 
@@ -151,14 +205,14 @@ function sincronizarCamposFiltro() {
         $(this).toggleClass('active', String($(this).data('filtro-tipo')) === f.tipo);
     });
 
-    // O botão Relatório leva os mesmos filtros.
-    const paramsRelatorio = new URLSearchParams();
-    Object.entries(f).forEach(([chave, valor]) => {
-        if (valor !== null && valor !== undefined && String(valor).trim() !== '') {
-            paramsRelatorio.append(chave, String(valor).trim());
-        }
-    });
-    $('#btnRelatorio').attr('href', '/relatorio' + (paramsRelatorio.toString() ? '?' + paramsRelatorio.toString() : ''));
+    $('#btnFuturos').toggleClass('active', f.futuros).attr('aria-pressed', String(f.futuros)).oculto(Boolean(f.dataFim));
+
+    // O botão Relatório leva os mesmos filtros. Sem filtro nenhum, ele abre no período padrão dele.
+    const { futuros, ...filtroRelatorio } = f;
+    if (!futuros && !f.dataFim && (f.dataInicio || f.contaId || f.categoriaId)) {
+        filtroRelatorio.dataFim = hojeIso();
+    }
+    $('#btnRelatorio').attr('href', '/relatorio' + montarQueryString(filtroRelatorio));
 
     const extras = filtrosExtrasAtivos();
     $('#rotuloFiltros').text(extras > 0 ? `Filtros (${extras})` : 'Filtros');
@@ -189,8 +243,8 @@ function htmlChip(texto, chaves, rotulo) {
 
 function renderizarLista() {
     const lista = estado.transacoes;
-    const receitas = lista.filter(t => t.tipo === 'R').reduce((soma, t) => soma + Number(t.valor), 0);
-    const despesas = lista.filter(t => t.tipo === 'D').reduce((soma, t) => soma + Number(t.valor), 0);
+    const receitas = Number(estado.totais.totalReceitas);
+    const despesas = Number(estado.totais.totalDespesas);
     const saldo = receitas - despesas;
 
     $('#resumoEntradas').text('+' + formatarMoeda(receitas));
@@ -198,190 +252,42 @@ function renderizarLista() {
     $('#resumoSaldo').text(formatarMoeda(saldo)).toggleClass('positive', saldo > 0).toggleClass('negative', saldo < 0);
 
     const vazio = lista.length === 0;
+    $('#rodapeLista').oculto(lista.length >= estado.totais.quantidade);
+    $('#contagemLista').text(`${lista.length} de ${estado.totais.quantidade}`);
     $('#vazio').oculto(!vazio);
     $('#btnLimparFiltrosVazio').oculto(!temQualquerFiltro());
     $('#btnRegistrarVazio').oculto(temQualquerFiltro());
-    $('#listaTransacoes').oculto(vazio).html(lista.map(htmlTransacao).join(''));
+    $('#listaTransacoes').oculto(vazio).html(lista.map(t => htmlLinhaLancamento(t, formatarDataHora(t.dataTransacao))).join(''));
 }
 
-function htmlTransacao(t) {
-    const receita = t.tipo === 'R';
-    const editando = estado.editandoId === t.id && !$('#modalLancamento').prop('hidden');
-    const botaoEditar = t.transferenciaId ? '' : `
-        <button type="button" class="row-icon-btn" data-editar="${t.id}" title="Editar" aria-label="Editar lançamento">${ICONES.editar}</button>`;
-
-    return `
-        <div class="feed-row${editando ? ' feed-row-editing' : ''}">
-            <div class="feed-left">
-                ${htmlIconeTransacao(t)}
-                <div class="feed-body">
-                    <div class="feed-title-line">
-                        <span class="feed-title">${escaparHTML(t.descricao)}</span>
-                        ${t.transferenciaId ? '<span class="badge badge-transfer">Transferência</span>' : ''}
-                        ${t.lancamentoFixoId ? '<span class="badge badge-fixo" title="Gerado por um lançamento fixo">Fixo</span>' : ''}
-                    </div>
-                    <span class="feed-meta">${escaparHTML(t.categoriaDescricao)} · ${escaparHTML(t.contaDescricao)} · ${formatarDataHora(t.dataTransacao)}</span>
-                </div>
-            </div>
-            <div class="feed-right">
-                <span class="feed-amount num ${receita ? 'positive' : 'negative'}">${receita ? '+' : '-'} ${formatarMoeda(t.valor)}</span>
-                <div class="row-actions">
-                    ${botaoEditar}
-                    <button type="button" class="row-icon-btn row-icon-btn-danger" data-excluir="${t.id}" title="Excluir" aria-label="Excluir lançamento">${ICONES.excluir}</button>
-                </div>
-            </div>
-        </div>`;
-}
-
-/* ===== Formulário ===== */
-
-function categoriasCompativeis() {
-    return estado.categorias.filter(c => c.tipo === 'A' || c.tipo === estado.tipo);
-}
-
-function alterarTipo(tipo) {
-    estado.tipo = tipo;
-    $('#modalLancamento [data-tipo="D"]').toggleClass('active-expense', tipo === 'D').attr('aria-checked', String(tipo === 'D'));
-    $('#modalLancamento [data-tipo="R"]').toggleClass('active-income', tipo === 'R').attr('aria-checked', String(tipo === 'R'));
-    preencherCategoriasFormulario();
-}
-
-function preencherCategoriasFormulario(preferida) {
-    const compativeis = categoriasCompativeis();
-    const atual = preferida || $('#categoriaId').val();
-
-    $('#categoriaId').html(compativeis.map(c => `<option value="${c.id}">${escaparHTML(c.descricao)}</option>`).join(''));
-    if (atual && compativeis.some(c => String(c.id) === String(atual))) {
-        $('#categoriaId').val(String(atual));
-    }
-
-    const semCategoria = compativeis.length === 0;
-    $('#categoriaId').oculto(semCategoria);
-    $('#avisoSemCategoria').oculto(!semCategoria);
-    $('#btnSalvar').prop('disabled', semCategoria);
-}
-
-function preencherContasFormulario(contaId) {
-    $('#contaId').html(estado.contas
-        .map(c => `<option value="${c.id}">${escaparHTML(c.descricao)} (${escaparHTML(formatarMoeda(c.saldoAtual))})</option>`)
-        .join(''));
-    if (contaId) {
-        $('#contaId').val(String(contaId));
-    }
-}
-
-function prepararFormulario(transacao) {
-    limparAlertas('#alertasModal');
-    const semContas = estado.contas.length === 0;
-    $('#avisoSemContas').oculto(!semContas);
-    $('#formLancamento').oculto(semContas);
-
-    estado.editandoId = transacao ? transacao.id : null;
-    $('#tituloModalLancamento').text(transacao ? 'Editar lançamento' : 'Novo lançamento');
-    $('#btnSalvar').text(transacao ? 'Salvar' : 'Registrar');
-
-    preencherContasFormulario(transacao ? transacao.contaId : (estado.filtro.contaId || (estado.contas[0] && estado.contas[0].id)));
-    $('#valor').val(transacao ? transacao.valor : '');
-    $('#descricao').val(transacao ? transacao.descricao : '');
-    $('#dataTransacao').val(transacao ? String(transacao.dataTransacao).slice(0, 16) : agoraParaInput());
-
-    estado.tipo = transacao ? transacao.tipo : 'D';
-    $('#categoriaId').empty();
-    alterarTipo(estado.tipo);
-    preencherCategoriasFormulario(transacao ? transacao.categoriaId : estado.filtro.categoriaId);
-}
+/* ===== Novo, editar e excluir (formulário em js/core/lancamentos.js) ===== */
 
 function abrirNovo() {
-    prepararFormulario(null);
-    abrirModal('#modalLancamento');
+    abrirFormLancamento(null, estado.contas, estado.categorias, {
+        contaId: estado.filtro.contaId,
+        categoriaId: estado.filtro.categoriaId
+    });
     renderizarLista();
 }
 
 function editar(id) {
     const transacao = estado.transacoes.find(t => t.id === id);
-    if (!transacao) {
-        return;
-    }
-    prepararFormulario(transacao);
-    abrirModal('#modalLancamento');
-    renderizarLista();
-}
-
-async function salvar() {
-    const descricao = $('#descricao').val().trim();
-    const valor = numeroOuNulo($('#valor').val());
-    const contaId = numeroOuNulo($('#contaId').val());
-    const categoriaId = numeroOuNulo($('#categoriaId').val());
-
-    if (!descricao) {
-        mostrarAlerta('#alertasModal', 'error', 'Informe a descrição do lançamento.');
-        return;
-    }
-    if (!contaId || !categoriaId || !valor || valor <= 0) {
-        mostrarAlerta('#alertasModal', 'error', 'Preencha conta, categoria e um valor maior que zero.');
-        return;
-    }
-
-    const payload = {
-        descricao,
-        valor,
-        tipo: estado.tipo,
-        dataTransacao: dataHoraInputParaApi($('#dataTransacao').val()),
-        contaId,
-        categoriaId
-    };
-
-    const id = estado.editandoId;
-    const $botao = $('#btnSalvar');
-    limparAlertas('#alertasModal');
-    definirModalOcupado('#modalLancamento', true);
-    definirBotaoCarregando($botao, true, 'Salvando...');
-    $('#modalLancamento [data-fechar-modal]').prop('disabled', true);
-
-    try {
-        const retorno = id ? await Transacao_Alterar(id, payload) : await Transacao_Incluir(payload);
-        definirModalOcupado('#modalLancamento', false);
-        fecharModal('#modalLancamento');
-        estado.editandoId = null;
-        mostrarAlerta('#alertas', 'success', retorno.message || 'Lançamento salvo com sucesso.');
-        await atualizarContasELista();
-    } catch (erro) {
-        mostrarErroApi('#alertasModal', erro, id ? 'Não foi possível atualizar o lançamento.' : 'Não foi possível registrar o lançamento.');
-    } finally {
-        definirModalOcupado('#modalLancamento', false);
-        definirBotaoCarregando($botao, false);
-        $('#modalLancamento [data-fechar-modal]').prop('disabled', false);
+    if (transacao) {
+        abrirFormLancamento(transacao, estado.contas, estado.categorias);
+        renderizarLista();
     }
 }
 
 function solicitarExclusao(id) {
-    const t = estado.transacoes.find(x => x.id === id);
-    if (!t) {
-        return;
+    const transacao = estado.transacoes.find(t => t.id === id);
+    if (transacao) {
+        confirmarExclusaoLancamento(transacao, concluirAlteracao);
     }
+}
 
-    const mensagem = t.transferenciaId
-        ? `O lançamento "${t.descricao}" faz parte de uma transferência entre contas. Ao excluir, tanto a saída quanto a entrada correspondentes serão removidas.`
-        : `Tem certeza que deseja excluir o lançamento "${t.descricao}" no valor de ${formatarMoeda(t.valor)}? Esta ação não pode ser desfeita.`;
-
-    confirmarAcao({
-        titulo: 'Excluir lançamento',
-        mensagem,
-        textoConfirmar: 'Excluir',
-        aoConfirmar: async () => {
-            try {
-                const retorno = await Transacao_Excluir(id);
-                if (estado.editandoId === id) {
-                    fecharModal('#modalLancamento');
-                    estado.editandoId = null;
-                }
-                mostrarAlerta('#alertas', 'success', retorno.message || 'Lançamento excluído com sucesso.');
-                await atualizarContasELista();
-            } catch (erro) {
-                mostrarErroApi('#alertas', erro, 'Não foi possível excluir o lançamento.');
-            }
-        }
-    });
+async function concluirAlteracao(retorno) {
+    mostrarAlerta('#alertas', 'success', retorno.message);
+    await atualizarContasELista();
 }
 
 async function atualizarContasELista() {

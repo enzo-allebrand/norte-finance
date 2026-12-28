@@ -1,0 +1,40 @@
+# Lançamentos — extrato, importação, transferências e fixos
+
+| Tela | JS | Controller | Service | Entidade |
+|------|----|------------|---------|----------|
+| `/transacoes` | `pages/transacoes.js` + `core/lancamentos.js` | `TransacaoController` | `TransacaoService` | `Transacao` |
+| `/importar` | `pages/importar.js` | `ImportacaoController` | `ImportacaoService` + `LeitorExtrato` | `Transacao` |
+| `/transferencia` | `pages/transferencia.js` | `TransacaoController` | `TransacaoService.Transferir` | dois `Transacao` |
+| `/fixos` | `pages/fixos.js` | `LancamentoFixoController` | `LancamentoFixoService` | `LancamentoFixo` |
+
+## Regras
+
+- Lançamento aceita data passada ou futura; sem data = agora. Um dia pode ter vários.
+- A categoria precisa aceitar o tipo (`Ambos` aceita os dois). Valor: `TransacaoService.ValidarValor`.
+- **Transferência** = saída + entrada com o mesmo `TransferenciaId`, num único `InsertRange`. Não é editável e as
+  duas pontas são excluídas juntas. Fica fora dos totais de entradas/saídas, mas entra no saldo de cada conta.
+- **Saldo** = `SaldoInicial` + receitas − despesas até hoje (no cartão, também as próximas parcelas), agregado por `AgregarSaldos` (reaproveite o resultado).
+- **Fixos:** regras `DiaDoMes`, `DiaUtilDoMes`, `UltimoDiaUtil` e `Semanal` (`Recorrencia` + `CalendarioDiasUteis`).
+  Cada ocorrência vencida vira um `Transacao` com `LancamentoFixoId`, à 0h do dia.
+
+- **Extrato paginado:** `Transacao/Listar` devolve `{ itens, quantidade, totalReceitas, totalDespesas }`; os totais são do
+  filtro inteiro, não da página. A tela vai até hoje (`semFuturos`); o botão "Futuros" ou uma data final inclui as
+  próximas parcelas. "Últimas movimentações" do início também para em hoje.
+- **Lançamento rápido:** "Salvar e adicionar outro" mantém a modal, a data e a conta. Descrição já usada preenche
+  categoria e conta (`Transacao/Sugestoes`).
+- **Importação:** `Analisar` não grava nada; `Confirmar` recebe só o que o usuário revisou e grava tudo ou nada. O arquivo
+  é lido no navegador (UTF-8 ou Windows-1252) e não é guardado. Limite de 1000 movimentações.
+- **Pagamento de fatura na importação:** no lugar da categoria (`TransferenciaContaId`); grava as duas pontas, como em
+  `Transferir`. "Inverter" refaz a análise na API, porque repetidos dependem do tipo.
+- **Repetidos na importação:** mesmo identificador do banco (`IdentificadorBanco`, só OFX, que há banco que repete: por isso
+  data, valor e tipo também contam) ou mesma data, valor e tipo na
+  conta; cada lançamento existente explica no máximo um item. Vêm desmarcados, e o usuário decide.
+
+## Pegadinhas
+
+- `UltimaOcorrencia` = data até onde já gerou: lançamento excluído pelo usuário não volta, e reativar não gera o
+  período pausado. O índice único `(LancamentoFixoId, DataTransacao)` impede duplicar.
+- Excluir um fixo mantém os lançamentos e zera o `LancamentoFixoId` deles: passam a contar como digitados
+  (inclusive para a marca "Não tive gastos").
+- `TransacaoService.Listar` (sem paginar) alimenta agenda, relatório e fatura; `ListarPagina`, o extrato. Mudou filtro ou
+  projeção, confira os quatro.

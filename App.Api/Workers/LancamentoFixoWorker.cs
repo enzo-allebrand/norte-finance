@@ -40,7 +40,7 @@ public class LancamentoFixoWorker : BackgroundService
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logger.LogError(ex, "Erro na rotina de lançamentos fixos. Nova tentativa na próxima hora.");
-                RegistrarErro(ex);
+                _scopeFactory.RegistrarErro(ex);
             }
 
             try
@@ -51,19 +51,6 @@ public class LancamentoFixoWorker : BackgroundService
             {
                 break;
             }
-        }
-    }
-
-    private void RegistrarErro(Exception ex)
-    {
-        try
-        {
-            using var scope = _scopeFactory.CreateScope();
-            scope.ServiceProvider.GetRequiredService<ILogErroService>().RegistrarInterno(ex);
-        }
-        catch (Exception)
-        {
-            // O registro do erro nunca pode derrubar o worker.
         }
     }
 }

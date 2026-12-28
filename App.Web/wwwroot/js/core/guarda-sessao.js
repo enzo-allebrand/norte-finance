@@ -7,6 +7,12 @@
     });
 
     if (!temToken) {
+        // Aberto pela notificação com a sessão encerrada: o login volta para o dia certo da agenda.
+        if (window.location.pathname.toLowerCase() === '/agenda') {
+            try {
+                sessionStorage.setItem('norte_destino', '/agenda' + window.location.search);
+            } catch (e) { /* armazenamento bloqueado: volta para o início */ }
+        }
         window.location.replace('/login');
     }
 })();

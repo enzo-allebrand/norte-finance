@@ -1,0 +1,51 @@
+@* Cadastro guiado de quem ainda não tem nenhuma conta. Comportamento em js/core/primeiro-acesso.js. *@
+@{
+    (string Tipo, string Titulo, (string Nome, bool Marcada)[] Itens)[] grupos =
+    [
+        ("D", "Categorias de despesa", [("Mercado", true), ("Alimentação", true), ("Moradia", true), ("Contas da casa", true), ("Transporte", true), ("Saúde", true), ("Lazer", true), ("Educação", false), ("Assinaturas", false), ("Vestuário", false), ("Pets", false), ("Outras despesas", true)]),
+        ("R", "Categorias de receita", [("Salário", true), ("Freelance", false), ("Rendimentos", false), ("Outras receitas", true)])
+    ];
+}
+<div class="modal-backdrop sheet-backdrop" id="modalPrimeiroAcesso" role="dialog" aria-modal="true" aria-labelledby="tituloPrimeiroAcesso" hidden>
+    <div class="modal-dialog modal-largo" tabindex="-1">
+        <partial name="_ModalTopo" model='("tituloPrimeiroAcesso", "Boas-vindas ao Norte")' />
+        <p>Cadastre suas contas e escolha algumas categorias para já registrar o primeiro lançamento. Tudo pode ser mudado depois.</p>
+
+        <div id="alertasPrimeiroAcesso"></div>
+
+        <form id="formPrimeiroAcesso" class="form-stack" novalidate>
+            <div class="primeiras-contas" id="primeirasContas">
+                <div class="primeira-conta">
+                    <label class="field">
+                        <span>Conta</span>
+                        <input type="text" data-nome maxlength="150" value="Conta corrente" placeholder="Ex.: Poupança, Carteira" />
+                    </label>
+                    <label class="field">
+                        <span>Saldo hoje (R$)</span>
+                        <input type="number" class="num" data-saldo step="0.01" min="-9999999999.99" max="9999999999.99" inputmode="decimal" placeholder="0,00" />
+                    </label>
+                </div>
+            </div>
+            <button type="button" class="link-inline" id="btnOutraConta">Adicionar outra conta</button>
+
+            @foreach (var grupo in grupos)
+            {
+                <fieldset class="opcoes-marcaveis">
+                    <legend>@grupo.Titulo</legend>
+                    @foreach (var item in grupo.Itens)
+                    {
+                        <label class="opcao-marcavel">
+                            <input type="checkbox" value="@item.Nome" data-categoria="@grupo.Tipo" checked="@item.Marcada" />
+                            <span>@item.Nome</span>
+                        </label>
+                    }
+                </fieldset>
+            }
+
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" data-fechar-modal>Agora não</button>
+                <button type="submit" class="btn btn-primary">Começar</button>
+            </div>
+        </form>
+    </div>
+</div>

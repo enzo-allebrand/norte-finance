@@ -17,17 +17,23 @@ public class CategoriaService : ICategoriaService
     private readonly IRepositoryBase<Categoria> _categoriaRepository;
     private readonly IRepositoryBase<Transacao> _transacaoRepository;
     private readonly IRepositoryBase<LancamentoFixo> _fixoRepository;
+    private readonly IRepositoryBase<ContaPagar> _contaPagarRepository;
+    private readonly IRepositoryBase<Orcamento> _orcamentoRepository;
     private readonly ILogService _logService;
 
     public CategoriaService(
         IRepositoryBase<Categoria> categoriaRepository,
         IRepositoryBase<Transacao> transacaoRepository,
         IRepositoryBase<LancamentoFixo> fixoRepository,
+        IRepositoryBase<ContaPagar> contaPagarRepository,
+        IRepositoryBase<Orcamento> orcamentoRepository,
         ILogService logService)
     {
         _categoriaRepository = categoriaRepository;
         _transacaoRepository = transacaoRepository;
         _fixoRepository = fixoRepository;
+        _contaPagarRepository = contaPagarRepository;
+        _orcamentoRepository = orcamentoRepository;
         _logService = logService;
     }
 
@@ -65,6 +71,14 @@ public class CategoriaService : ICategoriaService
             categoria.Tipo = ValidarTipo(request.Tipo);
         }
 
+        // Limite e conta a pagar só existem em categoria que aceita despesa.
+        if (categoria.Tipo == TipoCategoria.Receita
+            && (_orcamentoRepository.Query(x => x.CategoriaId == id && x.UsuarioId == auth.IdUsuario).Any()
+                || _contaPagarRepository.Query(x => x.CategoriaId == id && x.UsuarioId == auth.IdUsuario).Any()))
+        {
+            throw new RegraNegocioException("Esta categoria tem limite ou conta a pagar e não pode ser só de receita.");
+        }
+
         _categoriaRepository.Update(categoria);
 
         var dto = Mapear(categoria);
@@ -85,6 +99,11 @@ public class CategoriaService : ICategoriaService
         if (_fixoRepository.Query(x => x.CategoriaId == id && x.UsuarioId == auth.IdUsuario).Any())
         {
             throw new RegraNegocioException("Não é possível excluir uma categoria usada em lançamentos fixos. Altere ou exclua o lançamento fixo antes.");
+        }
+
+        if (_contaPagarRepository.Query(x => x.CategoriaId == id && x.UsuarioId == auth.IdUsuario).Any())
+        {
+            throw new RegraNegocioException("Não é possível excluir uma categoria usada em contas a pagar. Altere ou exclua a conta a pagar antes.");
         }
 
         _categoriaRepository.Remove(categoria);

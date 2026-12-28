@@ -21,6 +21,12 @@ public class AppDbContext : DbContext
     public DbSet<Categoria> Categoria { get; set; }
     public DbSet<Transacao> Transacao { get; set; }
     public DbSet<LancamentoFixo> LancamentoFixo { get; set; }
+    public DbSet<DiaSemGasto> DiaSemGasto { get; set; }
+    public DbSet<LembreteConfiguracao> LembreteConfiguracao { get; set; }
+    public DbSet<InscricaoPush> InscricaoPush { get; set; }
+    public DbSet<CodigoVerificacao> CodigoVerificacao { get; set; }
+    public DbSet<ContaPagar> ContaPagar { get; set; }
+    public DbSet<Orcamento> Orcamento { get; set; }
     public DbSet<LogErro> LogErro { get; set; }
     public DbSet<LogOperacoes> LogOperacoes { get; set; }
 
@@ -31,6 +37,7 @@ public class AppDbContext : DbContext
             entity.Property(x => x.Nome).HasMaxLength(120).IsRequired();
             entity.Property(x => x.Email).HasMaxLength(180).IsRequired();
             entity.Property(x => x.SenhaHash).HasMaxLength(255).IsRequired();
+            entity.Property(x => x.Versao).IsRowVersion();
             entity.HasIndex(x => x.Email).IsUnique();
         });
 
@@ -38,6 +45,8 @@ public class AppDbContext : DbContext
         {
             entity.Property(x => x.Descricao).HasMaxLength(150).IsRequired();
             entity.Property(x => x.SaldoInicial).HasPrecision(12, 2);
+            entity.Property(x => x.Limite).HasPrecision(12, 2);
+            entity.Property(x => x.Tipo).HasConversion<int>();
             entity.HasIndex(x => x.UsuarioId);
             entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -57,9 +66,12 @@ public class AppDbContext : DbContext
             entity.Property(x => x.Valor).HasPrecision(12, 2);
             entity.Property(x => x.Tipo).HasConversion(CodigoTransacao()).HasMaxLength(1).IsRequired();
             entity.HasIndex(x => new { x.UsuarioId, x.DataTransacao });
-            entity.HasIndex(x => x.ContaId);
             entity.HasIndex(x => x.CategoriaId);
             entity.HasIndex(x => x.TransferenciaId);
+            entity.HasIndex(x => x.ParcelamentoId);
+            // Sem unicidade: há banco que repete o identificador em movimentos diferentes.
+            entity.Property(x => x.IdentificadorBanco).HasMaxLength(100);
+            entity.HasIndex(x => new { x.ContaId, x.IdentificadorBanco });
             entity.HasOne(x => x.Conta).WithMany().HasForeignKey(x => x.ContaId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Categoria).WithMany().HasForeignKey(x => x.CategoriaId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
@@ -82,6 +94,59 @@ public class AppDbContext : DbContext
             entity.HasIndex(x => x.Ativo);
             entity.HasOne(x => x.Conta).WithMany().HasForeignKey(x => x.ContaId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Categoria).WithMany().HasForeignKey(x => x.CategoriaId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DiaSemGasto>(entity =>
+        {
+            entity.HasIndex(x => new { x.UsuarioId, x.Data }).IsUnique();
+            entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<LembreteConfiguracao>(entity =>
+        {
+            entity.Property(x => x.Versao).IsRowVersion();
+            entity.HasIndex(x => x.UsuarioId).IsUnique();
+            entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<InscricaoPush>(entity =>
+        {
+            entity.Property(x => x.Endpoint).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.P256dh).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.Auth).HasMaxLength(100).IsRequired();
+            entity.HasIndex(x => x.Endpoint).IsUnique();
+            entity.HasIndex(x => x.UsuarioId);
+            entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CodigoVerificacao>(entity =>
+        {
+            entity.Property(x => x.CodigoHash).HasMaxLength(255).IsRequired();
+            entity.Property(x => x.Finalidade).HasConversion<int>();
+            entity.Property(x => x.Versao).IsRowVersion();
+            entity.HasIndex(x => new { x.UsuarioId, x.Finalidade }).IsUnique();
+            entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ContaPagar>(entity =>
+        {
+            entity.Property(x => x.Descricao).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Valor).HasPrecision(12, 2);
+            entity.Property(x => x.Versao).IsRowVersion();
+            entity.HasIndex(x => new { x.UsuarioId, x.Vencimento });
+            // Excluir o lançamento devolve a conta para pendente.
+            entity.HasOne(x => x.Transacao).WithMany().HasForeignKey(x => x.TransacaoId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(x => x.Categoria).WithMany().HasForeignKey(x => x.CategoriaId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Orcamento>(entity =>
+        {
+            entity.Property(x => x.Valor).HasPrecision(12, 2);
+            entity.HasIndex(x => new { x.UsuarioId, x.CategoriaId }).IsUnique();
+            // O limite não faz sentido sem a categoria: sai junto com ela.
+            entity.HasOne(x => x.Categoria).WithMany().HasForeignKey(x => x.CategoriaId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
         });
 

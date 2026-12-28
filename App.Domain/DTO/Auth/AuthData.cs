@@ -14,6 +14,9 @@ public class AuthData
     // renovada a cada resposta. Trafega no claim "sessao_expira".
     public DateTime? SessaoExpiraEm { get; set; }
 
+    // Usuario.VersaoSessao no login. Diferente da atual = sessão encerrada por troca de senha.
+    public int VersaoSessao { get; set; }
+
     public AuthData(int idUsuario, TipoUsuario permissao)
     {
         IdUsuario = idUsuario;

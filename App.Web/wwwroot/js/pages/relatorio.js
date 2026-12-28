@@ -28,17 +28,12 @@ $(function () {
 async function carregarFiltros(contaId, categoriaId) {
     try {
         const [contas, categorias] = await Promise.all([Conta_Listar(), Categoria_Listar()]);
-        $('#contaId').append(contas.map(c => `<option value="${c.id}">${escaparHTML(c.descricao)}</option>`).join('')).val(contaId || '');
-        $('#categoriaId').append(categorias.map(c => `<option value="${c.id}">${escaparHTML(c.descricao)}</option>`).join('')).val(categoriaId || '');
+        $('#contaId').append(htmlOpcoes(contas)).val(contaId || '');
+        $('#categoriaId').append(htmlOpcoes(categorias)).val(categoriaId || '');
     } catch (erro) {
         mostrarErroApi('#alertas', erro, 'Erro ao carregar contas e categorias.');
     }
     gerar();
-}
-
-function isoData(data) {
-    const deslocamento = data.getTimezoneOffset() * 60000;
-    return new Date(data.getTime() - deslocamento).toISOString().slice(0, 10);
 }
 
 function aplicarPeriodo(periodo, gerarAgora) {
@@ -48,20 +43,20 @@ function aplicarPeriodo(periodo, gerarAgora) {
 
     switch (periodo) {
         case 'mes':
-            inicio = isoData(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
-            fim = isoData(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0));
+            inicio = dataParaIso(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+            fim = dataParaIso(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0));
             break;
         case 'mes-passado':
-            inicio = isoData(new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1));
-            fim = isoData(new Date(hoje.getFullYear(), hoje.getMonth(), 0));
+            inicio = dataParaIso(new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1));
+            fim = dataParaIso(new Date(hoje.getFullYear(), hoje.getMonth(), 0));
             break;
         case '3-meses':
-            inicio = isoData(new Date(hoje.getFullYear(), hoje.getMonth() - 2, 1));
-            fim = isoData(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0));
+            inicio = dataParaIso(new Date(hoje.getFullYear(), hoje.getMonth() - 2, 1));
+            fim = dataParaIso(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0));
             break;
         case 'ano':
-            inicio = isoData(new Date(hoje.getFullYear(), 0, 1));
-            fim = isoData(new Date(hoje.getFullYear(), 11, 31));
+            inicio = dataParaIso(new Date(hoje.getFullYear(), 0, 1));
+            fim = dataParaIso(new Date(hoje.getFullYear(), 11, 31));
             break;
     }
 
@@ -95,11 +90,7 @@ async function gerar() {
 
     const filtro = filtroAtual();
     // Mantém a URL com os filtros (recarregar ou compartilhar o link reabre o mesmo relatório).
-    const params = new URLSearchParams();
-    Object.entries(filtro).forEach(([chave, valor]) => {
-        if (valor !== '' && valor !== false && valor !== null) params.append(chave, String(valor));
-    });
-    window.history.replaceState(null, '', '/relatorio' + (params.toString() ? '?' + params.toString() : ''));
+    window.history.replaceState(null, '', '/relatorio' + montarQueryString(filtro));
 
     const geracao = sequenciaRelatorios.proxima();
     try {
@@ -109,7 +100,8 @@ async function gerar() {
         }
         relatorioAtual = relatorio;
         renderizar(relatorioAtual);
-        $('#btnImprimir, #btnCsv').prop('disabled', relatorioAtual.quantidade === 0);
+        $('#btnImprimir').prop('disabled', relatorioAtual.porDia.length === 0);
+        $('#btnCsv').prop('disabled', relatorioAtual.quantidade === 0);
     } catch (erro) {
         if (sequenciaRelatorios.ehUltima(geracao)) {
             $('#relatorio').oculto(true);
@@ -125,8 +117,10 @@ async function gerar() {
 
 function descreverFiltros(r) {
     const chips = [];
-    if (r.dataInicio || r.dataFim) {
-        chips.push(`Período: ${r.dataInicio ? formatarData(r.dataInicio) : 'início'} a ${r.dataFim ? formatarData(r.dataFim) : 'hoje'}`);
+    if (r.dataInicio && !r.dataFim) {
+        chips.push(`A partir de ${formatarData(r.dataInicio)}`);
+    } else if (r.dataFim) {
+        chips.push(`Período: ${r.dataInicio ? formatarData(r.dataInicio) : 'início'} a ${formatarData(r.dataFim)}`);
     } else {
         chips.push('Todo o período');
     }
@@ -147,9 +141,10 @@ function renderizar(r) {
     $('#totalDespesas').text('-' + formatarMoeda(r.totalDespesas));
     $('#saldo').text(formatarMoeda(r.saldo)).toggleClass('positive', r.saldo > 0).toggleClass('negative', r.saldo < 0);
 
-    const vazio = r.quantidade === 0;
+    // Período só com dias marcados "sem gastos" ainda tem o que mostrar.
+    const vazio = r.porDia.length === 0;
     $('#vazio').oculto(!vazio);
-    $('#conteudo').oculto(vazio);
+    $('#conteudoRelatorio').oculto(vazio);
     if (vazio) {
         return;
     }
@@ -160,22 +155,31 @@ function renderizar(r) {
     $('#secaoMeses').oculto(r.porMes.length < 2);
     $('#tabelaMeses').html(r.porMes.map(m => `
         <tr>
-            <td>${nomeMes(m.mes)}</td>
+            <td>${formatarMesAno(m.mes)}</td>
             <td class="num positive">${formatarMoeda(m.receitas)}</td>
             <td class="num negative">${formatarMoeda(m.despesas)}</td>
             <td class="num ${m.saldo < 0 ? 'negative' : ''}">${formatarMoeda(m.saldo)}</td>
         </tr>`).join(''));
 
+    $('#resumoSemGastos').text(r.diasSemGastos > 0 ? `· ${r.diasSemGastos} ${r.diasSemGastos === 1 ? 'dia' : 'dias'} sem gastos` : '');
+    $('#tabelaDias').html(r.porDia.map(d => `
+        <tr>
+            <td>${formatarData(d.data)}${d.semGastos ? ' <span class="badge">Sem gastos</span>' : ''}</td>
+            <td class="num ${d.receitas > 0 ? 'positive' : 'muted'}">${formatarMoeda(d.receitas)}</td>
+            <td class="num ${d.despesas > 0 ? 'negative' : 'muted'}">${formatarMoeda(d.despesas)}</td>
+            <td class="num ${d.saldo < 0 ? 'negative' : ''}">${formatarMoeda(d.saldo)}</td>
+        </tr>`).join(''));
+
+    $('#secaoLancamentos').oculto(r.quantidade === 0);
     $('#quantidade').text(r.quantidade);
     $('#tabelaLancamentos').html(r.lancamentos.map(t => {
-        const receita = t.tipo === 'R';
         return `
             <tr>
                 <td class="col-data">${formatarData(t.dataTransacao)}</td>
                 <td class="descricao">${escaparHTML(t.descricao)}</td>
                 <td class="col-categoria">${escaparHTML(t.categoriaDescricao)}</td>
                 <td class="col-conta">${escaparHTML(t.contaDescricao)}</td>
-                <td class="num col-valor ${receita ? 'positive' : 'negative'}">${receita ? '+' : '-'} ${formatarMoeda(t.valor)}</td>
+                <td class="num col-valor ${classeDoTipo(t.tipo)}">${valorComSinal(t.tipo, t.valor)}</td>
                 <td class="col-meta">${formatarData(t.dataTransacao)} · ${escaparHTML(t.categoriaDescricao)} · ${escaparHTML(t.contaDescricao)}</td>
             </tr>`;
     }).join(''));
@@ -197,19 +201,17 @@ function htmlBarras(categorias, textoVazio) {
         </div>`).join('');
 }
 
-const NOMES_MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-
-// "2026-03" -> "mar/2026"
-function nomeMes(aaaamm) {
-    const [ano, mes] = aaaamm.split('-');
-    return `${NOMES_MESES[Number(mes) - 1]}/${ano}`;
-}
-
 /* ===== CSV (Excel em português: ";" e vírgula decimal) ===== */
 
 function campoCsv(valor) {
     const texto = String(valor ?? '');
     return /[";\r\n]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
+}
+
+// Texto que começa com =, +, - ou @ seria executado como fórmula pelo Excel; a descrição pode vir de terceiros (extrato importado).
+function textoCsv(valor) {
+    const texto = String(valor ?? '');
+    return /^\s*[=+\-@]/.test(texto) ? `'${texto}` : texto;
 }
 
 function baixarCsv() {
@@ -222,10 +224,10 @@ function baixarCsv() {
         const valor = (t.tipo === 'R' ? 1 : -1) * Number(t.valor);
         linhas.push([
             formatarDataHora(t.dataTransacao),
-            t.descricao,
+            textoCsv(t.descricao),
             t.tipo === 'R' ? 'Entrada' : 'Saída',
-            t.categoriaDescricao,
-            t.contaDescricao,
+            textoCsv(t.categoriaDescricao),
+            textoCsv(t.contaDescricao),
             valor.toFixed(2).replace('.', ','),
             t.transferenciaId ? 'Sim' : 'Não',
             t.lancamentoFixoId ? 'Sim' : 'Não'

@@ -9,7 +9,7 @@
         <h1>Lançamentos fixos</h1>
     </div>
     <div class="header-actions">
-        <button type="button" class="btn btn-primary" id="btnNovo">
+        <button type="button" class="btn btn-primary" id="btnNovo" disabled>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                 <line x1="12" y1="5" x2="12" y2="19" />
                 <line x1="5" y1="12" x2="19" y2="12" />
@@ -38,15 +38,7 @@
 
 <div class="modal-backdrop sheet-backdrop" id="modalFixo" role="dialog" aria-modal="true" aria-labelledby="tituloModalFixo" hidden>
     <div class="modal-dialog" tabindex="-1">
-        <div class="sheet-head">
-            <h2 id="tituloModalFixo">Novo lançamento fixo</h2>
-            <button type="button" class="row-icon-btn" data-fechar-modal aria-label="Fechar">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-            </button>
-        </div>
+        <partial name="_ModalTopo" model='("tituloModalFixo", "Novo lançamento fixo")' />
 
         <div id="alertasModal"></div>
 

@@ -7,6 +7,7 @@ COPY App.Common/App.Common.csproj App.Common/
 COPY App.Domain/App.Domain.csproj App.Domain/
 COPY App.Persistence/App.Persistence.csproj App.Persistence/
 COPY App.Application/App.Application.csproj App.Application/
+COPY App.Infrastructure/App.Infrastructure.csproj App.Infrastructure/
 COPY App.Api/App.Api.csproj App.Api/
 
 RUN dotnet restore App.Api/App.Api.csproj
@@ -15,6 +16,7 @@ COPY App.Common/ App.Common/
 COPY App.Domain/ App.Domain/
 COPY App.Persistence/ App.Persistence/
 COPY App.Application/ App.Application/
+COPY App.Infrastructure/ App.Infrastructure/
 COPY App.Api/ App.Api/
 
 RUN dotnet publish App.Api/App.Api.csproj -c Release -o /app/publish --no-restore

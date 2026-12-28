@@ -1,0 +1,76 @@
+@page "/lembretes"
+@model App.Web.Pages.LembretesModel
+@{
+    ViewData["Title"] = "Lembretes";
+}
+
+<div class="narrow-wrap">
+    <div class="page-header">
+        <div class="page-title-group">
+            <h1>Lembretes</h1>
+            <p class="subtitle">Um aviso por dia para registrar seus gastos</p>
+        </div>
+    </div>
+
+    <div id="alertas"></div>
+
+    <div class="card loading-state" id="carregando">
+        <span class="spinner"></span>
+        <span>Carregando...</span>
+    </div>
+
+    <div id="painelLembretes" hidden>
+        <section class="card section-block lembrete-secao" aria-labelledby="tituloAparelho">
+            <h2 id="tituloAparelho">Este aparelho</h2>
+            <p id="textoAparelho"></p>
+            <div class="header-actions">
+                <button type="button" class="btn btn-primary" id="btnAtivar" hidden>Ativar notificações</button>
+                <button type="button" class="btn btn-soft" id="btnTeste" hidden>Enviar teste</button>
+                <button type="button" class="btn btn-secondary" id="btnDesativar" hidden>Desativar neste aparelho</button>
+            </div>
+        </section>
+
+        <section class="card section-block lembrete-secao" aria-labelledby="tituloHorario">
+            <h2 id="tituloHorario">Lembrete diário</h2>
+            <form id="formLembrete" class="form-stack" novalidate>
+                <label class="check-row">
+                    <input type="checkbox" id="ativo" />
+                    <span>Lembrar todos os dias</span>
+                </label>
+                <label class="field">
+                    <span>Horário (de Brasília)</span>
+                    <input type="time" id="horario" required />
+                </label>
+                <p class="field-hint">Vale para todos os seus aparelhos com notificações ativas. Não é enviado se você já marcou "Não tive gastos" no dia.</p>
+                <div><button type="submit" class="btn btn-primary" id="btnSalvar">Salvar</button></div>
+            </form>
+        </section>
+
+        <section class="card section-block lembrete-secao" id="secaoInstalar" aria-labelledby="tituloInstalar" hidden>
+            <h2 id="tituloInstalar">Instalar no celular</h2>
+            <button type="button" class="btn btn-soft" id="btnInstalar" hidden>Instalar o Norte</button>
+            <div>
+                <h3>iPhone e iPad (iOS 16.4 ou mais novo)</h3>
+                <ol>
+                    <li>No Safari, Chrome ou Firefox, toque em <strong>Compartilhar</strong>.</li>
+                    <li>Escolha <strong>Adicionar à Tela de Início</strong>.</li>
+                    <li>Abra o Norte pelo ícone criado, entre na sua conta e volte a esta tela para ativar as notificações.</li>
+                </ol>
+                <p class="field-hint">No iPhone, as notificações só funcionam com o Norte aberto pelo ícone da Tela de Início.</p>
+            </div>
+            <div>
+                <h3>Android</h3>
+                <ol>
+                    <li>No Chrome, Firefox, Edge ou Samsung Internet, abra o menu do navegador.</li>
+                    <li>Escolha <strong>Instalar</strong> ou <strong>Adicionar à tela inicial</strong>.</li>
+                </ol>
+                <p class="field-hint">No Android, as notificações funcionam mesmo sem instalar.</p>
+            </div>
+        </section>
+    </div>
+</div>
+
+@section Scripts
+{
+    <script src="~/js/pages/lembretes.js" asp-append-version="true"></script>
+}

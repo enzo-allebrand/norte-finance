@@ -109,7 +109,11 @@ public class ContaServiceTests
     {
         _cenario.Fixos.Dados.Add(new App.Domain.Entities.LancamentoFixo
         {
-            Id = 1, Descricao = "Aluguel", ContaId = _cenario.Poupanca.Id, CategoriaId = _cenario.Mercado.Id, UsuarioId = Cenario.Usuario
+            Id = 1,
+            Descricao = "Aluguel",
+            ContaId = _cenario.Poupanca.Id,
+            CategoriaId = _cenario.Mercado.Id,
+            UsuarioId = Cenario.Usuario
         });
 
         var ex = Assert.Throws<RegraNegocioException>(() => _service.Excluir(_cenario.Poupanca.Id, MockHelper.Auth(), null));

@@ -14,4 +14,7 @@ public class TransacaoFiltroDTO
 
     // true = deixa de fora as transferências entre contas (usado no relatório).
     public bool SemTransferencias { get; set; }
+
+    // true = só até hoje: esconde as próximas parcelas do cartão. Ignorado quando há DataFim.
+    public bool SemFuturos { get; set; }
 }

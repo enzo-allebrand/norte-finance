@@ -21,6 +21,19 @@ public class UnitOfWork : IUnitOfWork
         });
     }
 
+    public void ExecuteExclusivo(int usuarioId, Action action)
+    {
+        ExecuteInTransaction(() =>
+        {
+            if (_context.Database.IsRelational())
+            {
+                // Solta sozinha no fim da transação e vale entre instâncias da API.
+                _context.Database.ExecuteSql($"SELECT pg_advisory_xact_lock({usuarioId})");
+            }
+            action();
+        });
+    }
+
     public T ExecuteInTransaction<T>(Func<T> action)
     {
         if (_context.Database.CurrentTransaction is not null || !_context.Database.IsRelational())

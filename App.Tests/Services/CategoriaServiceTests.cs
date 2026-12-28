@@ -1,4 +1,5 @@
 using App.Application.Services;
+using App.Domain.Entities;
 using App.Domain.DTO;
 using App.Domain.Enums;
 using App.Domain.Exceptions;
@@ -12,11 +13,12 @@ namespace App.Tests.Services;
 public class CategoriaServiceTests
 {
     private readonly Cenario _cenario = new();
+    private readonly RepositorioFake<Orcamento> _orcamentos = new();
     private readonly CategoriaService _service;
 
     public CategoriaServiceTests()
     {
-        _service = new CategoriaService(_cenario.Categorias, _cenario.Transacoes, _cenario.Fixos, Substitute.For<ILogService>());
+        _service = new CategoriaService(_cenario.Categorias, _cenario.Transacoes, _cenario.Fixos, _cenario.ContasPagar, _orcamentos, Substitute.For<ILogService>());
     }
 
     [Fact]
@@ -76,5 +78,23 @@ public class CategoriaServiceTests
 
         Assert.Throws<RegraNegocioException>(() => _service.Excluir(_cenario.Mercado.Id, MockHelper.Auth(), null));
         Assert.NotNull(_cenario.Categorias.FindById(_cenario.Mercado.Id));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Alterar_ParaReceitaComLimiteOuContaAPagar_Avisa(bool limite)
+    {
+        if (limite)
+        {
+            _orcamentos.Dados.Add(new Orcamento { Id = 1, CategoriaId = 31, UsuarioId = Cenario.Usuario, Valor = 10m });
+        }
+        else
+        {
+            _cenario.ContasPagar.Dados.Add(new ContaPagar { Id = 1, CategoriaId = 31, UsuarioId = Cenario.Usuario, Valor = 10m });
+        }
+
+        Assert.Throws<RegraNegocioException>(() => _service.Alterar(31, new CategoriaRequestDTO { Descricao = "Mercado", Tipo = "R" }, MockHelper.Auth(), null));
+        Assert.Equal("A", _service.Alterar(31, new CategoriaRequestDTO { Descricao = "Mercado", Tipo = "A" }, MockHelper.Auth(), null).Tipo);
     }
 }

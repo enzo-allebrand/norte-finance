@@ -1,0 +1,54 @@
+@page "/politica-privacidade"
+@model App.Web.Pages.PoliticaPrivacidadeModel
+@{
+    ViewData["Title"] = "Política de Privacidade";
+    Layout = "_LayoutLogin";
+}
+
+@* Mudou o que o app guarda, para onde envia ou os cookies: atualizar este texto, a data e js/core/consentimento.js. *@
+<article class="texto-legal">
+    <a href="/" class="brand" aria-label="Página inicial">
+        <partial name="_BrandLogo" model="@("md")" />
+    </a>
+
+    <div class="card">
+        <h1>Política de Privacidade</h1>
+        <p class="muted">Conforme a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018). Última atualização: 28/12/2026.</p>
+
+        <p>O Norte é um aplicativo de finanças pessoais mantido por <strong>Enzo Allebrand</strong>, responsável pelo tratamento
+            dos seus dados. Dúvidas e pedidos: <a href="mailto:enzoedu445@gmail.com" class="link-action">enzoedu445@gmail.com</a>.</p>
+
+        <h2>1. Quais dados guardamos</h2>
+        <ul>
+            <li><strong>Cadastro:</strong> nome, e-mail e senha. A senha é guardada de forma que ninguém consegue lê-la, nem o responsável.</li>
+            <li><strong>Finanças:</strong> o que você registra ou importa: contas, cartões, categorias, lançamentos, limites e contas a pagar. O arquivo do banco é lido na importação e não fica guardado.</li>
+            <li><strong>Lembretes:</strong> se você ativar as notificações, o horário escolhido e o endereço de entrega gerado pelo navegador.</li>
+            <li><strong>Registros de uso:</strong> data, endereço IP e as alterações feitas, para segurança e correção de erros.</li>
+        </ul>
+        <p>O Norte não se conecta ao seu banco e nunca pede a senha dele.</p>
+
+        <h2>2. Para que usamos</h2>
+        <p>Para fazer o aplicativo funcionar, proteger o seu acesso, enviar códigos por e-mail e os lembretes que você ativar.
+            Não vendemos dados, não mostramos anúncios e não criamos perfil de consumo para terceiros.</p>
+
+        <h2>3. Com quem os dados passam</h2>
+        <ul>
+            <li><strong>Hospedagem:</strong> o aplicativo e o banco de dados ficam em servidor contratado pelo responsável.</li>
+            <li><strong>Gmail (Google):</strong> entrega os e-mails com os códigos de confirmação e recuperação.</li>
+            <li><strong>Google Fonts:</strong> fornece a fonte do site e recebe o endereço IP do seu aparelho ao carregá-la.</li>
+            <li><strong>Serviço de notificações do seu navegador</strong> (Google, Apple, Mozilla ou Microsoft): entrega os lembretes, sem valores nem nomes de contas.</li>
+        </ul>
+
+        <h2>4. Cookies e armazenamento no aparelho</h2>
+        <p>Usamos somente o necessário: o cookie que mantém você conectado (<code>NF-Token</code>), o que lembra que você viu o
+            aviso (<code>cc_cookie</code>) e preferências guardadas só no aparelho, como o tema. Não há cookies de publicidade nem de análise.</p>
+
+        <h2>5. Segurança e tempo de guarda</h2>
+        <p>A conexão é criptografada (HTTPS) e cada usuário só acessa os próprios dados. Eles ficam guardados enquanto o seu
+            cadastro existir. Se você pedir a exclusão, cadastro e dados financeiros são apagados.</p>
+
+        <h2>6. Seus direitos</h2>
+        <p>Você pode consultar e corrigir seus dados no próprio aplicativo. Também pode pedir uma cópia, a exclusão do cadastro ou
+            esclarecimentos pelo e-mail acima. Se não ficar satisfeito, pode procurar a Autoridade Nacional de Proteção de Dados (ANPD).</p>
+    </div>
+</article>

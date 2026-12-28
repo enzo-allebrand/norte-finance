@@ -20,9 +20,5 @@ async function LancamentoFixo_Excluir(id) {
 
 // Próximas 3 datas da regra (prévia no formulário; não grava nada).
 async function LancamentoFixo_Simular(regra, dia, dataInicio) {
-    const params = new URLSearchParams({ regra: String(regra), dia: String(dia) });
-    if (dataInicio) {
-        params.append('dataInicio', dataInicio);
-    }
-    return extrairDadosRetorno(await Get('LancamentoFixo/Simular?' + params.toString()));
+    return extrairDadosRetorno(await Get('LancamentoFixo/Simular' + montarQueryString({ regra, dia, dataInicio })));
 }

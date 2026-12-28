@@ -49,10 +49,13 @@ public class ContaService : IContaService
         var conta = new Conta
         {
             Descricao = ValidarDescricao(request.Descricao),
-            SaldoInicial = ValidarSaldo(request.SaldoInicial ?? 0m),
+            // O que já se deve no cartão entra como despesa, para cair na fatura certa.
+            SaldoInicial = request.Cartao ? 0m : ValidarSaldo(request.SaldoInicial ?? 0m),
+            Tipo = request.Cartao ? TipoConta.Cartao : TipoConta.Conta,
             UsuarioId = auth.IdUsuario,
             DataCriacao = DateTime.Now
         };
+        AplicarCartao(conta, request);
 
         _contaRepository.Insert(conta);
 
@@ -67,7 +70,8 @@ public class ContaService : IContaService
         var antes = JsonLog.Serializar(Resumo(conta));
 
         conta.Descricao = ValidarDescricao(request.Descricao);
-        if (request.SaldoInicial.HasValue)
+        AplicarCartao(conta, request);
+        if (request.SaldoInicial.HasValue && conta.Tipo != TipoConta.Cartao)
         {
             conta.SaldoInicial = ValidarSaldo(request.SaldoInicial.Value);
         }
@@ -99,12 +103,14 @@ public class ContaService : IContaService
             antes: JsonLog.Serializar(Resumo(conta)));
     }
 
-    // Saldo atual = inicial + receitas - despesas da conta (transferências incluídas).
+    // Saldo atual = inicial + receitas - despesas da conta até hoje (transferências incluídas). No cartão entram também
+    // as próximas parcelas: a compra inteira já ocupa o limite.
     public static ContaSaldoDTO MontarSaldo(Conta conta, IEnumerable<SaldoAgregadoDTO> agregados)
     {
-        var daConta = agregados.Where(x => x.ContaId == conta.Id).ToList();
+        var daConta = agregados.Where(x => x.ContaId == conta.Id && (!x.Futuro || conta.Tipo == TipoConta.Cartao)).ToList();
         var receitas = daConta.Where(x => x.Tipo == TipoTransacao.Receita).Sum(x => x.Total);
         var despesas = daConta.Where(x => x.Tipo == TipoTransacao.Despesa).Sum(x => x.Total);
+        var saldo = conta.SaldoInicial + receitas - despesas;
 
         return new ContaSaldoDTO
         {
@@ -113,7 +119,12 @@ public class ContaService : IContaService
             SaldoInicial = conta.SaldoInicial,
             TotalReceitas = receitas,
             TotalDespesas = despesas,
-            SaldoAtual = conta.SaldoInicial + receitas - despesas
+            SaldoAtual = saldo,
+            Cartao = conta.Tipo == TipoConta.Cartao,
+            Limite = conta.Limite,
+            LimiteDisponivel = conta.Limite + saldo,
+            DiaFechamento = conta.DiaFechamento,
+            DiaVencimento = conta.DiaVencimento
         };
     }
 
@@ -123,7 +134,34 @@ public class ContaService : IContaService
            ?? throw new RegraNegocioException(MensagemNaoEncontrada);
 
     private static object Resumo(Conta conta)
-        => new { conta.Id, conta.Descricao, conta.SaldoInicial };
+        => new { conta.Id, conta.Descricao, conta.SaldoInicial, Tipo = conta.Tipo.ToString(), conta.Limite, conta.DiaFechamento, conta.DiaVencimento };
+
+    private static void AplicarCartao(Conta conta, ContaRequestDTO request)
+    {
+        if (conta.Tipo != TipoConta.Cartao)
+        {
+            return;
+        }
+
+        if (request.DiaFechamento is not (>= 1 and <= 31) || request.DiaVencimento is not (>= 1 and <= 31))
+        {
+            throw new RegraNegocioException("Informe os dias de fechamento e de vencimento da fatura (1 a 31).");
+        }
+
+        if (request.DiaFechamento == request.DiaVencimento)
+        {
+            throw new RegraNegocioException("O vencimento da fatura não pode ser no dia do fechamento.");
+        }
+
+        if (request.Limite is < 0 || !Valores.DentroDoLimite(request.Limite ?? 0m) || !Valores.TemAteDuasCasas(request.Limite ?? 0m))
+        {
+            throw new RegraNegocioException("Informe um limite válido para o cartão.");
+        }
+
+        conta.Limite = request.Limite;
+        conta.DiaFechamento = request.DiaFechamento;
+        conta.DiaVencimento = request.DiaVencimento;
+    }
 
     private static string ValidarDescricao(string? descricao)
     {

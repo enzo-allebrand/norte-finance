@@ -10,6 +10,7 @@ namespace App.Api.Auth;
 // Jwt__Secret, Jwt__Issuer, Jwt__Audience, Jwt__ExpirationMinutes, Jwt__ManterConectadoHoras).
 //  - Claims: "sub" = AuthData.ToTokenSubject() ("{IdUsuario}.{Permissao}") e "Permissao" = nome do
 //    TipoUsuario, usado pelas policies ([Authorize(Policy = nameof(TipoUsuario.Usuario))]).
+//  - "versao_sessao" = Usuario.VersaoSessao: a troca de senha muda a versão e encerra os tokens antigos.
 //  - Sessão comum: ValidFor (5h) renovado a cada resposta (RenovarTokenFilter).
 //  - "Mantenha-me conectado": claim "sessao_expira" com o teto fixado no login; o token reemitido
 //    nunca passa dele.
@@ -20,6 +21,7 @@ public class JwtIssuerOptions
     public const string SecaoConfiguracao = "Jwt";
     public const string ClaimPermissao = "Permissao";
     public const string ClaimSessaoExpira = "sessao_expira";
+    public const string ClaimVersaoSessao = "versao_sessao";
 
     public string Issuer { get; set; } = "NorteFinance.Api";
     public string Audience { get; set; } = "NorteFinance.Web";
@@ -61,7 +63,8 @@ public class JwtIssuerOptions
             new(JwtRegisteredClaimNames.Sub, auth.ToTokenSubject()),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             new(JwtRegisteredClaimNames.Iat, new DateTimeOffset(agora).ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64),
-            new(ClaimPermissao, auth.Permissao.ToString())
+            new(ClaimPermissao, auth.Permissao.ToString()),
+            new(ClaimVersaoSessao, auth.VersaoSessao.ToString(), ClaimValueTypes.Integer32)
         };
 
         // "Mantenha-me conectado": o token expira no teto fixado no login, mesmo quando reemitido.
@@ -126,6 +129,9 @@ public class JwtIssuerOptions
         {
             auth.SessaoExpiraEm = DateTimeOffset.FromUnixTimeSeconds(sessaoExpira).UtcDateTime;
         }
+
+        // Token emitido antes de existir o claim = versão 0, a inicial.
+        auth.VersaoSessao = int.TryParse(principal.FindFirst(ClaimVersaoSessao)?.Value, out var versao) ? versao : 0;
 
         return auth;
     }

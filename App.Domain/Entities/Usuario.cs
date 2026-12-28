@@ -8,4 +8,13 @@ public class Usuario
     public string Email { get; set; } = string.Empty;
     public string SenhaHash { get; set; } = string.Empty;
     public DateTime DataCriacao { get; set; }
+
+    // Só entra no sistema depois de informar o código enviado ao e-mail.
+    public bool EmailConfirmado { get; set; }
+
+    // Vai no token; mudar (troca de senha) encerra as sessões abertas.
+    public int VersaoSessao { get; set; }
+
+    // xmin: duas trocas de senha (ou um cadastro refeito durante a confirmação) não sobrescrevem uma à outra.
+    public uint Versao { get; set; }
 }
