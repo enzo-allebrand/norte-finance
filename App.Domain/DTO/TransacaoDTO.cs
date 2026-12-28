@@ -17,4 +17,8 @@ public class TransacaoDTO
 
     // Gerado por um lançamento fixo (o extrato mostra a etiqueta "Fixo").
     public int? LancamentoFixoId { get; set; }
+
+    // Compra parcelada: número desta parcela e total.
+    public int? Parcela { get; set; }
+    public int? TotalParcelas { get; set; }
 }

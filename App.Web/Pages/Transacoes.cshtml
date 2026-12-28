@@ -9,6 +9,7 @@
         <h1>Extrato</h1>
     </div>
     <div class="header-actions">
+        <a class="btn btn-soft" href="/importar">Importar</a>
         <a class="btn btn-soft" id="btnRelatorio" href="/relatorio" title="Relatório com os filtros atuais">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -42,6 +43,8 @@
         <button type="button" class="filter-pill" data-filtro-tipo="R">Entradas</button>
         <button type="button" class="filter-pill" data-filtro-tipo="D">Saídas</button>
     </div>
+
+    <button type="button" class="filter-pill" id="btnFuturos" aria-pressed="false" title="Incluir lançamentos com data depois de hoje, como as próximas parcelas">Futuros</button>
 
     <button type="button" class="filter-pill" id="btnFiltros" aria-expanded="false" aria-controls="painelFiltros">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -114,6 +117,11 @@
     </div>
 
     <div class="feed-list" id="listaTransacoes"></div>
+
+    <div class="lista-rodape" id="rodapeLista" hidden>
+        <span class="muted" id="contagemLista"></span>
+        <button type="button" class="btn btn-secondary btn-small" id="btnCarregarMais">Carregar mais</button>
+    </div>
 </div>
 
 <partial name="_ModalLancamento" />

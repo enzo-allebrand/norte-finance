@@ -53,6 +53,10 @@ function renderizarResumo() {
     $('#barraFluxo').oculto(total <= 0);
     $('#barraFluxoEntradas').css('width', total > 0 ? `${(Number(r.totalReceitas) / total) * 100}%` : '0');
 
+    const atencao = r.contasPagar.map(htmlContaVencendo).concat(r.orcamentosEmAlerta.map(htmlLimiteEmAlerta));
+    $('#blocoAtencao').oculto(atencao.length === 0);
+    $('#listaAtencao').html(atencao.join(''));
+
     $('#semContas').oculto(r.contas.length > 0);
     $('#listaContas').oculto(r.contas.length === 0).html(r.contas.map(htmlConta).join(''));
 
@@ -60,12 +64,33 @@ function renderizarResumo() {
     $('#listaUltimas').oculto(r.ultimasTransacoes.length === 0).html(r.ultimasTransacoes.map(htmlMovimentacao).join(''));
 }
 
+function htmlContaVencendo(c) {
+    return htmlLinhaFeed({
+        icone: htmlIconeTransacao({ tipo: 'D' }),
+        titulo: c.descricao,
+        href: '/contas-a-pagar',
+        etiquetas: htmlEtiquetaVencimento(c),
+        meta: `Conta a pagar · vence ${formatarDiaMes(c.vencimento)}`,
+        valor: valorVisivel(c.valor)
+    });
+}
+
+function htmlLimiteEmAlerta(o) {
+    return htmlLinhaFeed({
+        icone: `<span class="feed-icon feed-icon-neutral" aria-hidden="true">${ICONES.categoria}</span>`,
+        titulo: o.categoriaDescricao,
+        href: '/orcamento',
+        etiquetas: `<span class="badge${o.percentual > 100 ? ' badge-expense' : ''}">${formatarPercentual(o.percentual)} do limite</span>`,
+        meta: ocultarValores ? 'Limite do mês' : `Limite do mês: ${formatarMoeda(o.gasto)} de ${formatarMoeda(o.valor)}`
+    });
+}
+
 function htmlConta(conta) {
     const negativo = !ocultarValores && conta.saldoAtual < 0;
     return `
-        <a href="/transacoes?contaId=${encodeURIComponent(conta.id)}" class="account-tile">
+        <a href="${conta.cartao ? '/contas/fatura' : '/transacoes'}?contaId=${encodeURIComponent(conta.id)}" class="account-tile">
             <div class="account-tile-left">
-                <span class="account-tile-icon" aria-hidden="true">${ICONES.conta}</span>
+                <span class="account-tile-icon" aria-hidden="true">${conta.cartao ? ICONES.cartao : ICONES.conta}</span>
                 <div class="account-tile-info">
                     <span class="account-tile-name">${escaparHTML(conta.descricao)}</span>
                     <strong class="account-tile-balance num${negativo ? ' negative' : ''}">${escaparHTML(valorVisivel(conta.saldoAtual))}</strong>

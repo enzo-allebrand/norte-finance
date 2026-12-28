@@ -19,8 +19,13 @@ public class TransacaoController : NorteFinanceControllerBase
     }
 
     [HttpGet("Listar")]
-    public ActionResult<RetornoApi> Listar([FromQuery] TransacaoFiltroDTO filtro)
-        => Ok(RetornoApi.Sucesso(_service.Listar(filtro, ObterAuth())));
+    public ActionResult<RetornoApi> Listar([FromQuery] TransacaoFiltroDTO filtro, [FromQuery] int pagina = 1, [FromQuery] int tamanho = 50)
+        => Ok(RetornoApi.Sucesso(_service.ListarPagina(filtro, pagina, tamanho, ObterAuth())));
+
+    // Preenchimento automático do formulário.
+    [HttpGet("Sugestoes")]
+    public ActionResult<RetornoApi> Sugestoes()
+        => Ok(RetornoApi.Sucesso(_service.Sugestoes(ObterAuth())));
 
     [HttpPost("Incluir")]
     public ActionResult<RetornoApi> Incluir([FromBody] TransacaoRequestDTO request)

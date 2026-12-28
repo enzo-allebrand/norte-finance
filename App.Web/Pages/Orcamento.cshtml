@@ -1,0 +1,60 @@
+@page "/orcamento"
+@model App.Web.Pages.OrcamentoModel
+@{
+    ViewData["Title"] = "Limites por categoria";
+}
+
+<div class="page-header">
+    <div class="page-title-group">
+        <h1>Limites por categoria</h1>
+    </div>
+    <div class="header-actions">
+        <button type="button" class="btn btn-primary" id="btnNovo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+            <span>Novo limite</span>
+        </button>
+    </div>
+</div>
+
+<p class="intro-texto">Quanto você quer gastar por mês em cada categoria. O início avisa quando passar de 80%.</p>
+
+<div id="alertas"></div>
+
+<div class="card loading-state" id="carregando">
+    <span class="spinner"></span>
+    <span>Carregando limites...</span>
+</div>
+
+<div class="card" id="cartaoLimites" hidden>
+    <p class="empty-inline" id="semLimites" hidden>Nenhum limite definido ainda.</p>
+    <div class="categoria-barras" id="listaLimites"></div>
+</div>
+
+<div class="modal-backdrop sheet-backdrop" id="modalLimite" role="dialog" aria-modal="true" aria-labelledby="tituloModalLimite" hidden>
+    <div class="modal-dialog" tabindex="-1">
+        <partial name="_ModalTopo" model='("tituloModalLimite", "Limite do mês")' />
+        <div id="alertasModal"></div>
+        <form id="formLimite" class="form-stack" novalidate>
+            <label class="field">
+                <span>Categoria</span>
+                <div class="alert alert-warning" id="avisoSemCategoria" style="margin-bottom: 0;" hidden>
+                    <span>Sem categoria de despesa. <a href="/categorias" class="link-inline">Criar</a></span>
+                </div>
+                <select id="categoriaId" required></select>
+            </label>
+            <label class="field">
+                <span>Limite por mês (R$)</span>
+                <input type="number" class="input-amount num" id="valor" step="0.01" min="0.01" max="9999999999.99" required placeholder="0,00" inputmode="decimal" />
+            </label>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" data-fechar-modal>Cancelar</button>
+                <button type="submit" class="btn btn-primary">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts
+{
+    <script src="~/js/pages/orcamento.js" asp-append-version="true"></script>
+}

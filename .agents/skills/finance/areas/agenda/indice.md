@@ -15,8 +15,9 @@ Envio: `LembreteWorker` → `LembreteService.EnviarPendentes` → `IPushSender` 
 - Dia sem lançamento fica vazio; nada é gravado.
 - **Fixos:** os já gerados aparecem com a etiqueta "Fixo". Os futuros são "Previsto": calculados na consulta a
   partir de `ProximaOcorrencia`, nunca gravados e fora do total de gastos e do relatório.
+- **Contas a pagar** pendentes também aparecem como previstas, no dia do vencimento, com a etiqueta "A pagar".
 - **"Não tive gastos"** grava só a marca `DiaSemGasto`, até hoje. É recusada se houver despesa digitada; despesa de
-  fixo não impede.
+  fixo e parcela que não seja a primeira não impedem.
 - Despesa digitada depois **prevalece** sobre a marca. Isso é calculado em `AgendaService.DiasSemGastos` (também
   usado no relatório): a marca continua no banco e volta a valer se a despesa for excluída.
 - `?data=aaaa-mm-dd` abre no dia (é o link da notificação).
@@ -30,6 +31,7 @@ Envio: `LembreteWorker` → `LembreteService.EnviarPendentes` → `IPushSender` 
 - O primeiro aparelho ativado liga o lembrete; ativar outro não religa quem desligou.
 - Até 10 aparelhos por usuário. `Endpoint` é único: outro usuário ativando no mesmo navegador assume a inscrição.
 - Resposta 404/410 do serviço de push → a inscrição é apagada.
+- O texto cita contas a pagar que vencem até amanhã ou estão atrasadas, sem valores nem nomes.
 
 ## Notificações e PWA — regras
 

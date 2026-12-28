@@ -18,15 +18,17 @@ public class LoginService : ILoginService
     private static readonly Lazy<string> HashFicticio = new(() => Criptografia.GeraHash(Guid.NewGuid().ToString()));
 
     private readonly IRepositoryBase<Usuario> _usuarioRepository;
+    private readonly ICodigoVerificacaoService _codigoService;
     private readonly ILogService _logService;
 
-    public LoginService(IRepositoryBase<Usuario> usuarioRepository, ILogService logService)
+    public LoginService(IRepositoryBase<Usuario> usuarioRepository, ICodigoVerificacaoService codigoService, ILogService logService)
     {
         _usuarioRepository = usuarioRepository;
+        _codigoService = codigoService;
         _logService = logService;
     }
 
-    public LoginResultadoDTO Logar(LoginRequestDTO request, string? ip)
+    public async Task<LoginResultadoDTO> Logar(LoginRequestDTO request, string? ip, CancellationToken cancellationToken)
     {
         var email = Texto.NormalizarEmail(request.Email);
         if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(request.Senha))
@@ -59,7 +61,13 @@ public class LoginService : ILoginService
             }
         }
 
-        var auth = new AuthData(usuario.Id, TipoUsuario.Usuario);
+        if (!usuario.EmailConfirmado)
+        {
+            await _codigoService.Enviar(usuario, FinalidadeCodigo.ConfirmarEmail, cancellationToken);
+            return new LoginResultadoDTO { Usuario = UsuarioService.Mapear(usuario) };
+        }
+
+        var auth = UsuarioService.CriarAuth(usuario);
         _logService.InsereLog(auth, request.ManterConectado ? "Login realizado (mantenha-me conectado)." : "Login realizado.", ip);
 
         return new LoginResultadoDTO

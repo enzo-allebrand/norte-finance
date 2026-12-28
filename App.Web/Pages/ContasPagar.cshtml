@@ -1,0 +1,117 @@
+@page "/contas-a-pagar"
+@model App.Web.Pages.ContasPagarModel
+@{
+    ViewData["Title"] = "Contas a pagar";
+}
+
+<div class="page-header">
+    <div class="page-title-group">
+        <h1>Contas a pagar</h1>
+    </div>
+    <div class="header-actions">
+        <span class="total-pill num" id="totalPendente" hidden>
+            <span>Pendente</span>
+            <strong id="totalPendenteValor"></strong>
+        </span>
+        <button type="button" class="btn btn-primary" id="btnNova">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+            <span>Nova conta a pagar</span>
+        </button>
+    </div>
+</div>
+
+<p class="intro-texto">Boletos e contas com vencimento. Ao pagar, o gasto entra no extrato; as mensais já criam a do mês seguinte.
+    O que se lança sozinho, sem confirmar, fica em <a href="/fixos" class="link-action">lançamentos fixos</a>.</p>
+
+<div id="alertas"></div>
+
+<div class="card loading-state" id="carregando">
+    <span class="spinner"></span>
+    <span>Carregando contas a pagar...</span>
+</div>
+
+<div id="conteudoContas" hidden>
+    <div class="card card-flush">
+        <p class="empty-inline" id="semPendentes" hidden>Nenhuma conta pendente.</p>
+        <div class="feed-list" id="listaPendentes"></div>
+    </div>
+
+    <section class="section-block" id="blocoPagas" hidden>
+        <div class="section-title-row">
+            <h2 class="section-label">Pagas recentemente</h2>
+        </div>
+        <div class="card card-flush">
+            <div class="feed-list" id="listaPagas"></div>
+        </div>
+    </section>
+</div>
+
+<div class="modal-backdrop sheet-backdrop" id="modalConta" role="dialog" aria-modal="true" aria-labelledby="tituloModalConta" hidden>
+    <div class="modal-dialog" tabindex="-1">
+        <partial name="_ModalTopo" model='("tituloModalConta", "Nova conta a pagar")' />
+        <div id="alertasModal"></div>
+        <form id="formConta" class="form-stack" novalidate>
+            <label class="field">
+                <span>Descrição</span>
+                <input type="text" id="descricao" maxlength="200" required placeholder="Ex.: Luz, Condomínio, Boleto do curso" />
+            </label>
+            <div class="form-row-2">
+                <label class="field">
+                    <span>Valor (R$)</span>
+                    <input type="number" class="num" id="valor" step="0.01" min="0.01" max="9999999999.99" required placeholder="0,00" inputmode="decimal" />
+                </label>
+                <label class="field">
+                    <span>Vencimento</span>
+                    <input type="date" id="vencimento" required />
+                </label>
+            </div>
+            <label class="field">
+                <span>Categoria</span>
+                <div class="alert alert-warning" id="avisoSemCategoria" style="margin-bottom: 0;" hidden>
+                    <span>Sem categoria de despesa. <a href="/categorias" class="link-inline">Criar</a></span>
+                </div>
+                <select id="categoriaId" required></select>
+            </label>
+            <label class="check-row">
+                <input type="checkbox" id="mensal" />
+                <span>Repete todo mês</span>
+            </label>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" data-fechar-modal>Cancelar</button>
+                <button type="submit" class="btn btn-primary">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-backdrop sheet-backdrop" id="modalPagar" role="dialog" aria-modal="true" aria-labelledby="tituloModalPagar" hidden>
+    <div class="modal-dialog" tabindex="-1">
+        <partial name="_ModalTopo" model='("tituloModalPagar", "Pagar conta")' />
+        <div id="alertasPagar"></div>
+        <form id="formPagar" class="form-stack" novalidate>
+            <label class="field">
+                <span>Valor pago (R$)</span>
+                <input type="number" class="input-amount num" id="valorPago" step="0.01" min="0.01" max="9999999999.99" required inputmode="decimal" />
+            </label>
+            <div class="form-row-2">
+                <label class="field">
+                    <span>Pagar com</span>
+                    <select id="contaPagamento" required></select>
+                </label>
+                <label class="field">
+                    <span>Data</span>
+                    <input type="date" id="dataPagamento" />
+                </label>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" data-fechar-modal>Cancelar</button>
+                <button type="submit" class="btn btn-primary">Pagar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts
+{
+    <script src="~/js/pages/contas-pagar.js" asp-append-version="true"></script>
+}

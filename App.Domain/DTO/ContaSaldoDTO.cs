@@ -10,4 +10,11 @@ public class ContaSaldoDTO
     public decimal TotalReceitas { get; set; }
     public decimal TotalDespesas { get; set; }
     public decimal SaldoAtual { get; set; }
+
+    // Cartão: SaldoAtual negativo = devido, somando as parcelas futuras (elas também ocupam o limite).
+    public bool Cartao { get; set; }
+    public decimal? Limite { get; set; }
+    public decimal? LimiteDisponivel { get; set; }
+    public int? DiaFechamento { get; set; }
+    public int? DiaVencimento { get; set; }
 }

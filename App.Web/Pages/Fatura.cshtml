@@ -1,0 +1,78 @@
+@page "/contas/fatura"
+@model App.Web.Pages.FaturaModel
+@{
+    ViewData["Title"] = "Fatura";
+}
+
+<div class="page-header">
+    <div class="page-title-group">
+        <h1 id="nomeCartao">Fatura</h1>
+    </div>
+    <div class="header-actions">
+        <a class="btn btn-soft" href="/contas">Contas</a>
+        <button type="button" class="btn btn-primary" id="btnPagar" disabled>Pagar fatura</button>
+    </div>
+</div>
+
+<div id="alertas"></div>
+
+<div class="card loading-state" id="carregando">
+    <span class="spinner"></span>
+    <span>Carregando fatura...</span>
+</div>
+
+<div id="conteudoFatura" hidden>
+    <div class="card fatura-topo">
+        <div class="agenda-mes">
+            <button type="button" class="btn btn-secondary btn-small" id="btnMesAnterior" aria-label="Fatura anterior">‹</button>
+            <h2 id="tituloFatura"></h2>
+            <button type="button" class="btn btn-secondary btn-small" id="btnMesSeguinte" aria-label="Próxima fatura">›</button>
+        </div>
+        <div class="fatura-valor">
+            <strong class="account-manage-balance num" id="totalFatura"></strong>
+            <span class="badge" id="situacaoFatura"></span>
+        </div>
+        <p class="muted" id="datasFatura"></p>
+        <p class="muted" id="pagoFatura"></p>
+        <p class="muted" id="limiteFatura"></p>
+    </div>
+
+    <div class="card card-flush section-block">
+        <p class="empty-inline" id="semCompras" hidden>Nenhuma compra nesta fatura.</p>
+        <div class="feed-list" id="listaCompras"></div>
+    </div>
+</div>
+
+<div class="modal-backdrop sheet-backdrop" id="modalPagar" role="dialog" aria-modal="true" aria-labelledby="tituloModalPagar" hidden>
+    <div class="modal-dialog" tabindex="-1">
+        <partial name="_ModalTopo" model='("tituloModalPagar", "Pagar fatura")' />
+        <p>As compras já contam como gasto no dia de cada uma. O pagamento só tira o dinheiro da conta e libera o limite.</p>
+        <div id="alertasModal"></div>
+        <form id="formPagar" class="form-stack" novalidate>
+            <label class="field">
+                <span>Valor (R$)</span>
+                <input type="number" class="input-amount num" id="valor" step="0.01" min="0.01" max="9999999999.99" required inputmode="decimal" />
+            </label>
+            <div class="form-row-2">
+                <label class="field">
+                    <span>Pagar com</span>
+                    <select id="contaOrigemId" required></select>
+                </label>
+                <label class="field">
+                    <span>Data</span>
+                    <input type="date" id="dataPagamento" />
+                </label>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" data-fechar-modal>Cancelar</button>
+                <button type="submit" class="btn btn-primary">Pagar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts
+{
+    <script src="~/js/core/lancamentos.js" asp-append-version="true"></script>
+    <script src="~/js/pages/fatura.js" asp-append-version="true"></script>
+}

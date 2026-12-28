@@ -3,16 +3,16 @@ function marcarNavegacaoAtiva() {
     const caminho = (window.location.pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
     $('[data-nav-path]').each(function () {
         const alvo = String($(this).data('nav-path')).toLowerCase();
-        const ativo = alvo === '/' ? caminho === '/' : caminho.startsWith(alvo);
+        const ativo = caminho === alvo || (alvo !== '/' && caminho.startsWith(alvo + '/'));
         $(this).toggleClass('active', ativo);
         if (ativo) {
             $(this).attr('aria-current', 'page');
         }
     });
 
-    // Celular: "Mais" fica ativo nas telas que moram no menu dele.
-    const noMais = ['/transferencia', '/categorias', '/fixos', '/relatorio', '/lembretes'].some(alvo => caminho.startsWith(alvo));
-    $('[data-nav-mais]').toggleClass('active', noMais);
+    // "Mais" fica ativo nas telas que moram no menu dele (no computador, menos as que estão no topo).
+    $('.bottom-nav [data-nav-mais]').toggleClass('active', $('#modalMais .active').length > 0);
+    $('.topnav [data-nav-mais]').toggleClass('active', $('#modalMais .active:not(.so-celular)').length > 0);
 }
 
 // O aparelho deixa de receber os lembretes desta conta antes de o token ser apagado.
@@ -30,6 +30,7 @@ async function carregarUsuarioDoTopo() {
         $('#userAvatar').text(iniciais(usuario.nome));
         $('#userFirstName').text(primeiroNome(usuario.nome));
         $('#userPill').attr('title', `${usuario.nome} (${usuario.email})`).oculto(false);
+        oferecerPrimeiroAcesso(usuario);
     } catch (e) {
         // Falha de rede: o topo fica sem o nome; a tela mostra o próprio erro.
     }
@@ -41,6 +42,6 @@ $(function () {
     renovarInscricaoSePerdida();
 
     $('#btnSair, [data-sair]').on('click', sair);
-    $('#btnMais').on('click', () => abrirModal('#modalMais'));
+    $('[data-nav-mais]').on('click', () => abrirModal('#modalMais'));
     $('#modalMais [data-fechar-modal]').on('click', () => fecharModal('#modalMais'));
 });

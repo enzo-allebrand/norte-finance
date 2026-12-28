@@ -16,7 +16,7 @@ public class CategoriaServiceTests
 
     public CategoriaServiceTests()
     {
-        _service = new CategoriaService(_cenario.Categorias, _cenario.Transacoes, _cenario.Fixos, Substitute.For<ILogService>());
+        _service = new CategoriaService(_cenario.Categorias, _cenario.Transacoes, _cenario.Fixos, _cenario.ContasPagar, Substitute.For<ILogService>());
     }
 
     [Fact]

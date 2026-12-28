@@ -1,0 +1,101 @@
+@page "/painel"
+@model App.Web.Pages.PainelModel
+@{
+    ViewData["Title"] = "Painel";
+}
+
+<div class="page-header">
+    <div class="page-title-group">
+        <h1>Painel</h1>
+    </div>
+</div>
+
+<div id="alertas"></div>
+
+<div class="card loading-state" id="carregando">
+    <span class="spinner"></span>
+    <span>Carregando painel...</span>
+</div>
+
+<div id="conteudoPainel" hidden>
+    <section aria-label="Este mês">
+        <h2 class="section-label painel-titulo">Este mês</h2>
+        <div class="painel-grade">
+            <div class="card grafico-cartao">
+                <h3>Gasto acumulado no mês</h3>
+                <p class="muted" id="resumoRitmo"></p>
+                <div id="graficoRitmo"></div>
+            </div>
+            <div class="card grafico-cartao">
+                <div class="section-title-row">
+                    <h3>Limites por categoria</h3>
+                    <a href="/orcamento" class="link-action">Gerenciar</a>
+                </div>
+                <p class="empty-inline" id="semLimites" hidden>Defina quanto quer gastar por mês em cada categoria.</p>
+                <div class="categoria-barras" id="listaLimites"></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section-block" aria-label="Gasto estimado">
+        <h2 class="section-label painel-titulo">Gasto estimado</h2>
+        <div class="card fatura-topo" id="cartaoEstimativa">
+            <div class="agenda-mes">
+                <button type="button" class="btn btn-secondary btn-small" id="btnEstimativaAnterior" aria-label="Mês anterior">‹</button>
+                <h3 id="mesEstimativa" aria-live="polite"></h3>
+                <button type="button" class="btn btn-secondary btn-small" id="btnEstimativaSeguinte" aria-label="Próximo mês">›</button>
+            </div>
+            <strong class="account-manage-balance num" id="totalEstimativa"></strong>
+            <dl class="estimativa-partes" id="partesEstimativa"></dl>
+            <p class="muted">Compras do cartão entram pela fatura, no mês do vencimento. Gastos avulsos fora do cartão não entram.</p>
+            <details id="detalheEstimativa">
+                <summary>Ver o que entra na conta</summary>
+                <div class="feed-list" id="listaEstimativa"></div>
+            </details>
+        </div>
+    </section>
+
+    <section class="section-block" aria-label="Por período">
+        <div class="section-title-row painel-periodo">
+            <h2 class="section-label">Por período</h2>
+            <div class="filter-pills" role="group" aria-label="Período">
+                <button type="button" class="filter-pill" data-meses="1">Este mês</button>
+                <button type="button" class="filter-pill" data-meses="3">3 meses</button>
+                <button type="button" class="filter-pill" data-meses="6">6 meses</button>
+                <button type="button" class="filter-pill" data-meses="12">12 meses</button>
+            </div>
+        </div>
+
+        <div id="blocoPeriodo">
+            <div class="painel-numeros" id="numerosPainel"></div>
+
+            <div class="painel-grade">
+                <div class="card grafico-cartao painel-largo" id="cartaoMeses">
+                    <h3>Entradas e saídas por mês</h3>
+                    <div id="graficoMeses"></div>
+                </div>
+                <div class="card grafico-cartao">
+                    <h3>Gastos por categoria</h3>
+                    <p class="empty-inline" id="semGastos" hidden>Nenhum gasto no período.</p>
+                    <div class="categoria-barras" id="listaCategorias"></div>
+                </div>
+                <div class="card grafico-cartao">
+                    <h3>Maiores gastos</h3>
+                    <p class="empty-inline" id="semMaiores" hidden>Nenhum gasto no período.</p>
+                    <div class="feed-list" id="listaMaiores"></div>
+                </div>
+                <div class="card grafico-cartao painel-largo" id="cartaoSaldo">
+                    <h3>Evolução do saldo</h3>
+                    <p class="muted">Soma das contas menos o que se deve nos cartões, no fim de cada mês.</p>
+                    <div id="graficoSaldo"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+@section Scripts
+{
+    <script src="~/js/core/graficos.js" asp-append-version="true"></script>
+    <script src="~/js/pages/painel.js" asp-append-version="true"></script>
+}

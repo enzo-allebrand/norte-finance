@@ -3,9 +3,10 @@ name: finance
 description: >
   Mapa vivo do Norte Finance — app de finanças pessoais em .NET 10, Razor Pages, jQuery e PostgreSQL/EF Core.
   Use SEMPRE que o trabalho envolver este repositório: criar ou alterar tela, corrigir bug, revisar código,
-  mexer em migrations, testes, deploy ou commits. Cobre login/sessão, início, contas, categorias, lançamentos,
-  extrato, transferências, lançamentos fixos, agenda de gastos, "Não tive gastos", lembretes, notificações
-  push, app instalável (PWA) e relatório. Identifique a área, consulte o índice ANTES de alterar código e
+  mexer em migrations, testes, deploy ou commits. Cobre login/sessão, código por e-mail, senha, primeiro acesso,
+  cookies e privacidade, início, contas, cartão de crédito, fatura, parcelas, categorias, lançamentos, extrato,
+  importação OFX/CSV, transferências, lançamentos fixos, contas a pagar, limites por categoria, painel com
+  gráficos, agenda de gastos, "Não tive gastos", lembretes, notificações push, app instalável (PWA) e relatório. Identifique a área, consulte o índice ANTES de alterar código e
   proponha registrar aprendizados ao final.
 ---
 
@@ -20,12 +21,15 @@ O Norte Finance é um app de finanças pessoais: um front (App.Web, Razor Pages 
 ## Roteamento — descobrir a área (FAÇA PRIMEIRO)
 
 1. **Infira a área** pela tarefa e pelos arquivos:
-   - login, cadastro, sessão, token, cookie, "mantenha-me conectado" → Acesso;
-   - lançamento, extrato, transferência, saldo, lançamento fixo, recorrência, dia útil → Lançamentos;
+   - login, cadastro, código por e-mail, senha, sessão, token, primeiro acesso, consentimento de cookies,
+     política de privacidade → Acesso;
+   - lançamento, extrato, importação OFX/CSV, transferência, saldo, lançamento fixo, recorrência, dia útil →
+     Lançamentos;
+   - cartão, fatura, parcela, conta a pagar, boleto, limite por categoria → Cartão e planejamento;
    - agenda, calendário, diário de gastos, "Não tive gastos", lembrete, notificação, push, PWA, service
      worker → Agenda e lembretes;
    - conta, categoria, tela inicial → Cadastros e início;
-   - relatório, CSV, impressão, PDF → Relatório.
+   - relatório, exportação CSV, impressão, PDF, painel, gráfico → Relatório e painel.
 2. **Banco, camadas, front, testes ou deploy** → `arquitetura.md`. **Autorização, dados sensíveis, CSP,
    segredos** → `seguranca.md`.
 3. **Tenho certeza de 1 área** → abra `areas/<area>/indice.md` e siga.
@@ -37,11 +41,12 @@ O Norte Finance é um app de finanças pessoais: um front (App.Web, Razor Pages 
 |------|---------|-------|
 | Arquitetura, convenções, build e deploy | `arquitetura.md` | — |
 | Segurança e segredos | `seguranca.md` | — |
-| Acesso | `areas/acesso/indice.md` | `/login` |
-| Lançamentos | `areas/lancamentos/indice.md` | `/transacoes`, `/transferencia`, `/fixos` |
+| Acesso | `areas/acesso/indice.md` | `/login`, `/minha-conta`, `/politica-privacidade` |
+| Lançamentos | `areas/lancamentos/indice.md` | `/transacoes`, `/importar`, `/transferencia`, `/fixos` |
+| Cartão e planejamento | `areas/planejamento/indice.md` | `/contas/fatura`, `/contas-a-pagar`, `/orcamento` |
 | Agenda e lembretes | `areas/agenda/indice.md` | `/agenda`, `/lembretes` |
 | Cadastros e início | `areas/cadastros/indice.md` | `/`, `/contas`, `/categorias` |
-| Relatório | `areas/relatorio/indice.md` | `/relatorio` |
+| Relatório e painel | `areas/relatorio/indice.md` | `/relatorio`, `/painel` |
 
 Cada `indice.md` traz o caminho tela → JS → controller → service → entidade, as regras e as pegadinhas.
 
@@ -49,7 +54,8 @@ Cada `indice.md` traz o caminho tela → JS → controller → service → entid
 
 1. **Entenda o comportamento atual** no índice da área.
 2. **Classifique a mudança:** correção de bug real pode seguir; mudança de regra de negócio → **confirme antes**.
-3. **Rastreie o impacto.** Um lançamento aparece em início, extrato, agenda, relatório e saldo da conta.
+3. **Rastreie o impacto.** Um lançamento aparece em início, extrato, agenda, relatório, painel, fatura, limite da
+   categoria e saldo da conta.
 4. **Produção:** nada destrutivo (DROP, `docker volume rm`, `migrations remove` de migration já aplicada) sem
    backup e confirmação explícita do responsável. Push na `main` publica em produção.
 5. **Commit e push só quando pedidos.** Use a identidade git configurada por quem está trabalhando.

@@ -17,9 +17,9 @@ Atualizado em 28/12/2026.
 | :--- | :--- |
 | Produção | `https://financeiro.enzoallebrand.dev.br` já roda este projeto (commit `19239a8`, de 23/12/2026). |
 | CI/CD | `.github/workflows/deploy.yml`: testa em push no `main` e em PR para o `main`. **Push ou merge no `main` publica as imagens e faz o deploy por SSH sozinho.** Não há homologação. |
-| Próximo deploy | Branch `feat/agenda-e-lembretes`: agenda de gastos, lembrete diário por notificação e site instalável. |
-| Banco | A migration `AgendaELembretes` só cria três tabelas (`DiaSemGasto`, `LembreteConfiguracao`, `InscricaoPush`). Roda quando a API sobe. |
-| Configuração nova | Chaves VAPID (`WebPush__*`) no `.env` da VPS. |
+| Próximo deploy | Branch `feat/agenda-e-lembretes`: agenda, lembrete por notificação, site instalável, código por e-mail (cadastro e senha), primeiro acesso, cartão e parcelas, contas a pagar, limites, importação OFX/CSV, painel, cookies e privacidade. |
+| Banco | Duas migrations, que rodam quando a API sobe e só acrescentam. `AgendaELembretes`: tabelas `DiaSemGasto`, `LembreteConfiguracao` e `InscricaoPush`. `AcessoCartaoEPlanejamento`: tabelas `CodigoVerificacao`, `ContaPagar` e `Orcamento`, colunas novas em `Usuario`, `Conta` e `Transacao`, e marca como confirmado o e-mail de quem já tem cadastro. |
+| Configuração nova | E-mail (`Email__*`, **obrigatório**) e chaves VAPID (`WebPush__*`) no `.env` da VPS. |
 
 Na VPS: stack em `/opt/stack/apps/norte-finance` (`docker-compose.yml` + `.env`), containers `norte-finance-api` e
 `norte-finance-web`, PostgreSQL no container `postgres` (banco `norte_finance`), Caddy em `/opt/stack/infra/Caddyfile`.
@@ -38,14 +38,9 @@ Faça tudo isto **antes** do merge, porque o merge já dispara o deploy.
    docker inspect norte-finance-web --format '{{.Image}}'
    grep -oE '^[A-Za-z_0-9]+' /opt/stack/apps/norte-finance/.env    # só os nomes, sem mostrar valores
    ```
-2. Backup do banco:
-   ```bash
-   docker exec postgres pg_dump -U postgres -Fc norte_finance > ~/norte_finance_$(date +%F-%H%M).dump
-   ls -lh ~/norte_finance_*.dump    # não pode estar vazio
-   ```
-3. Gerar as chaves VAPID **uma única vez**, fora da pasta do repositório: `npx web-push generate-vapid-keys`. Guarde o
+2. Gerar as chaves VAPID **uma única vez**, fora da pasta do repositório: `npx web-push generate-vapid-keys`. Guarde o
    par no gerenciador de senhas. Trocar as chaves depois desativa os lembretes de todos os aparelhos.
-4. Acrescentar ao `/opt/stack/apps/norte-finance/.env` (editar na VPS; manter `chmod 600`):
+3. Acrescentar ao `/opt/stack/apps/norte-finance/.env` (editar na VPS; manter `chmod 600`):
 
    | Variável | Valor |
    | :--- | :--- |
@@ -54,6 +49,16 @@ Faça tudo isto **antes** do merge, porque o merge já dispara o deploy.
    | `WebPush__Subject` | `https://financeiro.enzoallebrand.dev.br` |
 
    Sem as três, o app funciona e só os lembretes ficam desativados. **Com valores inválidos a API não sobe.**
+4. E-mail dos códigos: na conta Gmail que vai enviar, ative a verificação em duas etapas e crie uma **senha de app** em
+   `myaccount.google.com/apppasswords`. Acrescente ao mesmo `.env`:
+
+   | Variável | Valor |
+   | :--- | :--- |
+   | `Email__Usuario` | endereço Gmail que envia |
+   | `Email__Senha` | senha de app (segredo; não é a senha da conta) |
+
+   **Sem as duas, ninguém novo se cadastra nem recupera a senha**; quem já tem cadastro continua entrando. Confira a
+   saída SMTP da VPS: `timeout 5 bash -c '</dev/tcp/smtp.gmail.com/587' && echo ok`. Alguns provedores bloqueiam a porta.
 5. A VPS precisa de saída HTTPS para os serviços de push (Google, Mozilla, Apple e Microsoft). Teste de rede; qualquer
    código HTTP serve: `curl -sI https://fcm.googleapis.com | head -1`
 
@@ -69,7 +74,7 @@ Faça tudo isto **antes** do merge, porque o merge já dispara o deploy.
    cd /opt/stack/apps/norte-finance
    docker compose ps                 # api e web "healthy"
    docker compose logs --tail 80 api # sem erro; "Lembretes desativados" = faltam as chaves VAPID
-   docker exec postgres psql -U postgres -d norte_finance -c '\dt'   # as três tabelas novas
+   docker exec postgres psql -U postgres -d norte_finance -c '\dt'   # as seis tabelas novas
    ```
 
 ---
@@ -84,6 +89,13 @@ curl -sI https://financeiro.enzoallebrand.dev.br/manifest.webmanifest | head -8 
 
 No navegador:
 
+- `/login`: entrar com um cadastro que já existia. Não pode pedir código.
+- `/login`: criar uma conta com e-mail real, receber o código e concluir o primeiro acesso; depois "Esqueci minha senha".
+  Se o código não chegar, veja `docker compose logs api | grep -i e-mail` e a caixa de spam.
+- `/contas`: cadastrar um cartão, lançar uma compra parcelada, abrir a fatura e pagar.
+- `/importar`: um extrato OFX real do banco (**só foi testado com arquivos de exemplo**).
+- `/contas-a-pagar`, `/orcamento` e `/painel`: incluir, pagar e conferir os gráficos.
+- Aviso de cookies em janela anônima e `/politica-privacidade`.
 - `/agenda`: registrar um gasto em um dia antigo, marcar e desfazer "Não tive gastos", ver um fixo futuro como "Previsto".
 - `/relatorio`: bloco "Por dia".
 - `/contas`, `/categorias`, `/fixos` e `/transferencia`: incluir, editar e excluir (os formulários foram centralizados).
@@ -98,31 +110,26 @@ No celular, em `/lembretes` (**ainda não testado em aparelho real**):
 
 ## 5. Rollback
 
-A migration só acrescenta tabelas, então a versão anterior funciona com o banco novo: não é preciso restaurar o backup.
+As migrations só acrescentam tabelas e colunas com valor padrão, então a versão anterior funciona com o banco novo. Ela
+não conhece cartões: mostra cada um como conta comum e o soma ao saldo total.
 
 1. No `docker-compose.yml` da VPS, trocar `:latest` por `:19239a864f34f355934e42bdede7c29034d707d5`
    (commit anterior) nas duas imagens e rodar `docker compose pull && docker compose up -d`.
 2. Reverter o merge no `main` por PR e, depois do deploy da reversão, voltar a tag para `:latest`.
-
-⚠️ Restaurar o backup apaga o que foi lançado depois dele. Só em caso de dado corrompido.
 
 ---
 
 ## 6. Pendências de infraestrutura (confirmar na VPS)
 
 - **App Java antigo**: verificar se `financeiro-api`, `financeiro-web`, `kafka-financeiro`, o banco `financeiro` e
-  `/opt/stack/apps/financeiro` ainda existem. ⚠️ Remover só com backup (`pg_dump -Fc financeiro`) conferido e confirmação
-  explícita.
-- **Backup periódico** do banco (cron na VPS), se ainda não houver:
-  `0 3 * * * docker exec postgres pg_dump -U postgres -Fc norte_finance > /opt/backups/norte_finance_$(date +\%F).dump`
+  `/opt/stack/apps/financeiro` ainda existem. ⚠️ Remover só com confirmação explícita.
 - **Logs**: erros com código em `LogErro`, auditoria em `LogOperacoes`. A aplicação não apaga logs.
 
 ---
 
 ## 7. Backlog sugerido
 
-1. Integração bancária: importação de extrato OFX/CSV primeiro; Open Finance só depois.
-2. Transferências fixas (hoje o lançamento fixo só gera receita ou despesa).
-3. Metas/orçamento por categoria no mês, com alerta na tela inicial.
+1. Excluir o cadastro e exportar os dados pela tela (hoje é por e-mail, como diz a política de privacidade).
+2. Open Finance (sincronização automática com o banco).
+3. Transferências fixas (hoje o lançamento fixo só gera receita ou despesa).
 4. Feriados estaduais/municipais configuráveis no cálculo de dia útil.
-5. Troca de senha e "esqueci minha senha" (hoje não há envio de e-mail).

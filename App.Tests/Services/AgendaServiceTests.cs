@@ -22,7 +22,7 @@ public class AgendaServiceTests
         var transacoes = new TransacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, uow, log);
         var fixos = new LancamentoFixoService(_cenario.Fixos, _cenario.Transacoes, _cenario.Contas, _cenario.Categorias,
             uow, log, Substitute.For<ILogErroService>());
-        _service = new AgendaService(_cenario.DiasSemGasto, _cenario.Transacoes, transacoes, fixos, log);
+        _service = new AgendaService(_cenario.DiasSemGasto, _cenario.Transacoes, _cenario.ContasPagar, transacoes, fixos, log);
     }
 
     private Transacao Gasto(int id, DateOnly dia, decimal valor, int hora = 12)

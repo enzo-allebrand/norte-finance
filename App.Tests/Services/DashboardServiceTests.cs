@@ -10,6 +10,7 @@ namespace App.Tests.Services;
 public class DashboardServiceTests
 {
     private readonly Cenario _cenario = new();
+    private readonly RepositorioFake<App.Domain.Entities.Orcamento> _orcamentos = new();
     private readonly DashboardService _service;
 
     public DashboardServiceTests()
@@ -17,7 +18,9 @@ public class DashboardServiceTests
         var log = Substitute.For<ILogService>();
         var transacaoService = new TransacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, MockHelper.CriarUnitOfWork(), log);
         var contaService = new ContaService(_cenario.Contas, _cenario.Transacoes, _cenario.Fixos, transacaoService, log);
-        _service = new DashboardService(contaService, transacaoService);
+        var contaPagar = new ContaPagarService(_cenario.ContasPagar, _cenario.Categorias, transacaoService, MockHelper.CriarUnitOfWork(), log);
+        var orcamento = new OrcamentoService(_orcamentos, _cenario.Categorias, _cenario.Transacoes, log);
+        _service = new DashboardService(contaService, transacaoService, contaPagar, orcamento);
     }
 
     [Fact]
@@ -47,7 +50,11 @@ public class DashboardServiceTests
         transacaoService.ListarUltimas(Arg.Any<App.Domain.DTO.Auth.AuthData>(), Arg.Any<int>()).Returns([]);
         var contaService = new ContaService(_cenario.Contas, _cenario.Transacoes, _cenario.Fixos, transacaoService, Substitute.For<ILogService>());
 
-        new DashboardService(contaService, transacaoService).Resumo(MockHelper.Auth());
+        var contaPagar = Substitute.For<IContaPagarService>();
+        var orcamento = Substitute.For<IOrcamentoService>();
+        orcamento.Listar(Arg.Any<App.Domain.DTO.Auth.AuthData>()).Returns([]);
+
+        new DashboardService(contaService, transacaoService, contaPagar, orcamento).Resumo(MockHelper.Auth());
 
         transacaoService.Received(1).AgregarSaldos(Cenario.Usuario);
     }

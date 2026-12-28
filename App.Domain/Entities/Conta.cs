@@ -1,3 +1,5 @@
+using App.Domain.Enums;
+
 namespace App.Domain.Entities;
 
 // Conta do usuário (corrente, poupança, carteira...). O saldo atual não é gravado: é o saldo inicial
@@ -10,4 +12,10 @@ public class Conta
     public int UsuarioId { get; set; }
     public Usuario? Usuario { get; set; }
     public DateTime DataCriacao { get; set; }
+    public TipoConta Tipo { get; set; } = TipoConta.Conta;
+
+    // Só cartão: limite e dias de fechamento e vencimento da fatura.
+    public decimal? Limite { get; set; }
+    public int? DiaFechamento { get; set; }
+    public int? DiaVencimento { get; set; }
 }

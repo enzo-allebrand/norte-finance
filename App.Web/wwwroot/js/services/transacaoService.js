@@ -1,6 +1,12 @@
+// Devolve uma página { itens, quantidade, totalReceitas, totalDespesas }; os totais são do filtro inteiro.
 // filtro: { contaId, categoriaId, tipo ("R"/"D"), dataInicio, dataFim ("aaaa-mm-dd"), busca }. Vazios são omitidos.
-async function Transacao_Listar(filtro) {
-    return extrairDadosRetorno(await Get('Transacao/Listar' + montarQueryString(filtro)));
+async function Transacao_Listar(filtro, pagina = 1, tamanho = 50) {
+    return extrairDadosRetorno(await Get('Transacao/Listar' + montarQueryString({ ...filtro, pagina, tamanho })));
+}
+
+// [{ descricao, tipo, categoriaId, contaId }], da mais recente para a mais antiga.
+async function Transacao_Sugestoes() {
+    return extrairDadosRetorno(await Get('Transacao/Sugestoes'));
 }
 
 async function Transacao_Incluir(payload) {

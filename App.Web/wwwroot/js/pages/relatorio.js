@@ -117,8 +117,10 @@ async function gerar() {
 
 function descreverFiltros(r) {
     const chips = [];
-    if (r.dataInicio || r.dataFim) {
-        chips.push(`Período: ${r.dataInicio ? formatarData(r.dataInicio) : 'início'} a ${r.dataFim ? formatarData(r.dataFim) : 'hoje'}`);
+    if (r.dataInicio && !r.dataFim) {
+        chips.push(`A partir de ${formatarData(r.dataInicio)}`);
+    } else if (r.dataFim) {
+        chips.push(`Período: ${r.dataInicio ? formatarData(r.dataInicio) : 'início'} a ${formatarData(r.dataFim)}`);
     } else {
         chips.push('Todo o período');
     }

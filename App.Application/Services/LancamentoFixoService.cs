@@ -324,6 +324,20 @@ public class LancamentoFixoService : ILancamentoFixoService
         => _fixoRepository.Query(x => x.Id == id && x.UsuarioId == auth.IdUsuario).FirstOrDefault()
            ?? throw new RegraNegocioException(MensagemNaoEncontrado);
 
+    // ProximaOcorrencia (null = pausado ou encerrado) é a primeira data que a rotina ainda não gerou: dali para
+    // frente é previsão; antes dela o lançamento já existe ou foi excluído pelo usuário.
+    public static IEnumerable<DateOnly> OcorrenciasPrevistas(LancamentoFixoDTO fixo, DateOnly inicio, DateOnly fim)
+    {
+        if (fixo.ProximaOcorrencia is not { } proxima)
+        {
+            return [];
+        }
+
+        var de = proxima > inicio ? proxima : inicio;
+        var ate = fixo.DataFim is { } dataFim && dataFim < fim ? dataFim : fim;
+        return Recorrencia.Ocorrencias((RegraRecorrencia)fixo.Regra, fixo.Dia, de, ate);
+    }
+
     public static LancamentoFixoDTO Mapear(LancamentoFixo x, string conta, string categoria)
     {
         var proximaDe = x.UltimaOcorrencia?.AddDays(1) ?? x.DataInicio;

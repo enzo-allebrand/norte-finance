@@ -191,8 +191,8 @@ public class Startup
         });
     }
 
-    // O token vale até expirar, mas o usuário pode ter sido removido depois do login: confere no banco a
-    // cada requisição autenticada.
+    // O token vale até expirar, mas o usuário pode ter sido removido ou ter trocado a senha depois do login: confere
+    // no banco a cada requisição autenticada.
     private static async Task ValidarUsuarioDoToken(TokenValidatedContext context)
     {
         AuthData auth;
@@ -214,10 +214,11 @@ public class Startup
         }
 
         var usuarios = context.HttpContext.RequestServices.GetRequiredService<IRepositoryBase<Usuario>>();
-        var existe = await usuarios.Query(u => u.Id == auth.IdUsuario).AnyAsync(context.HttpContext.RequestAborted);
-        if (!existe)
+        var valido = await usuarios.Query(u => u.Id == auth.IdUsuario && u.VersaoSessao == auth.VersaoSessao)
+            .AnyAsync(context.HttpContext.RequestAborted);
+        if (!valido)
         {
-            context.Fail("Usuário removido.");
+            context.Fail("Usuário removido ou sessão encerrada.");
         }
     }
 

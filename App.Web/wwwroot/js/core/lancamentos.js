@@ -1,33 +1,67 @@
 // Lançamentos: linha da lista, formulário (modal _ModalLancamento.cshtml) e exclusão. Compartilhado pelo extrato e
 // pela agenda; a página decide o que recarregar depois.
 const formLancamento = {
+    contas: [],
     categorias: [],
     editandoId: null,
     tipo: 'D',
-    aoSalvar: null
+    aoSalvar: null,
+    // null = buscar de novo na próxima abertura.
+    sugestoes: null,
+    // Escolhidos pelo usuário: a sugestão não troca.
+    contaEscolhida: false,
+    categoriaEscolhida: false,
+    // "Salvar e adicionar outro": quantos já foram gravados com o modal aberto.
+    registrados: 0
 };
 
-// aoSalvar(retorno): async, depois de gravar. aoFechar(): opcional, sempre que o modal fecha.
+// aoSalvar(retorno): async, depois de gravar (vários em sequência = uma vez só, ao fechar).
+// aoFechar(): opcional, sempre que o modal fecha.
 function configurarFormLancamento({ aoSalvar, aoFechar }) {
     formLancamento.aoSalvar = aoSalvar;
 
     $('#modalLancamento [data-tipo]').on('click', function () {
         alterarTipoLancamento(String($(this).data('tipo')));
     });
+    $('#contaId').on('change', () => {
+        formLancamento.contaEscolhida = true;
+        atualizarParcelas();
+    });
+    $('#categoriaId').on('change', () => { formLancamento.categoriaEscolhida = true; });
+    $('#valor, #parcelas').on('input', atualizarParcelas);
+    $('#descricao').on('input', aplicarSugestao);
+    $('#btnSalvarOutro').on('click', () => salvarLancamento(true));
+    // Depois do primeiro "adicionar outro", Enter repete a ação em vez de fechar o formulário.
+    $('#formLancamento').on('keydown', 'input', function (evento) {
+        if (evento.key === 'Enter' && formLancamento.registrados > 0) {
+            evento.preventDefault();
+            salvarLancamento(true);
+        }
+    });
+
     $('#modalLancamento [data-fechar-modal]').on('click', () => fecharModal('#modalLancamento'));
     $('#modalLancamento').on('modal:fechado', () => {
         formLancamento.editandoId = null;
         if (aoFechar) {
             aoFechar();
         }
+        if (formLancamento.registrados > 0) {
+            const quantidade = formLancamento.registrados;
+            formLancamento.registrados = 0;
+            formLancamento.aoSalvar({ message: quantidade === 1 ? '1 lançamento registrado.' : `${quantidade} lançamentos registrados.` });
+        }
     });
     $('#formLancamento').on('submit', function (evento) {
         evento.preventDefault();
-        salvarLancamento();
+        salvarLancamento(false);
     });
 }
 
 /* ===== Linha da lista ===== */
+
+function htmlEtiquetaParcela(t) {
+    return t.parcela ? `<span class="badge" title="Parcela">${t.parcela}/${t.totalParcelas}</span>` : '';
+}
 
 // quando: data/hora já formatada (o extrato mostra a data; a agenda, só a hora).
 function htmlLinhaLancamento(t, quando) {
@@ -38,7 +72,8 @@ function htmlLinhaLancamento(t, quando) {
         icone: htmlIconeTransacao(t),
         titulo: t.descricao,
         etiquetas: (t.transferenciaId ? '<span class="badge badge-transfer">Transferência</span>' : '')
-            + (t.lancamentoFixoId ? '<span class="badge badge-fixo" title="Gerado por um lançamento fixo">Fixo</span>' : ''),
+            + (t.lancamentoFixoId ? '<span class="badge badge-fixo" title="Gerado por um lançamento fixo">Fixo</span>' : '')
+            + htmlEtiquetaParcela(t),
         meta: `${t.categoriaDescricao} · ${t.contaDescricao} · ${quando}`,
         valor: valorComSinal(t.tipo, t.valor),
         classeValor: classeDoTipo(t.tipo),
@@ -52,13 +87,32 @@ function htmlLinhaLancamento(t, quando) {
 function alterarTipoLancamento(tipo, categoriaPreferida) {
     formLancamento.tipo = tipo;
     marcarTipoNoModal('#modalLancamento', tipo);
-    preencherCategoriasDoTipo('#modalLancamento', formLancamento.categorias, tipo, categoriaPreferida);
+    const compativeis = preencherCategoriasDoTipo('#modalLancamento', formLancamento.categorias, tipo, categoriaPreferida);
+    $('#btnSalvarOutro').prop('disabled', compativeis.length === 0);
+    atualizarParcelas();
+}
+
+// Parcelas só em despesa nova no cartão.
+function atualizarParcelas() {
+    const conta = formLancamento.contas.find(c => String(c.id) === $('#contaId').val());
+    const permite = Boolean(conta && conta.cartao) && formLancamento.tipo === 'D' && !formLancamento.editandoId;
+    $('#campoParcelas').oculto(!permite);
+
+    const parcelas = numeroOuNulo($('#parcelas').val()) || 1;
+    const valor = numeroOuNulo($('#valor').val()) || 0;
+    $('#dicaParcelas').text(parcelas > 1 && valor > 0
+        ? `${parcelas}x de ${formatarMoeda(valor / parcelas)}`
+        : 'O valor é o total da compra');
 }
 
 // transacao null = novo; iniciais (só no novo): { contaId, categoriaId, data ("aaaa-mm-dd") }.
 function abrirFormLancamento(transacao, contas, categorias, iniciais = {}) {
+    formLancamento.contas = contas;
     formLancamento.categorias = categorias;
     formLancamento.editandoId = transacao ? transacao.id : null;
+    formLancamento.registrados = 0;
+    formLancamento.contaEscolhida = Boolean(transacao || iniciais.contaId);
+    formLancamento.categoriaEscolhida = Boolean(transacao || iniciais.categoriaId);
 
     limparAlertas('#alertasModal');
     const semContas = contas.length === 0;
@@ -66,6 +120,7 @@ function abrirFormLancamento(transacao, contas, categorias, iniciais = {}) {
     $('#formLancamento').oculto(semContas);
     $('#tituloModalLancamento').text(transacao ? 'Editar lançamento' : 'Novo lançamento');
     $('#btnSalvar').text(transacao ? 'Salvar' : 'Registrar');
+    $('#btnSalvarOutro').oculto(Boolean(transacao));
 
     $('#contaId').html(htmlOpcoesContasComSaldo(contas));
     const contaId = transacao ? transacao.contaId : (iniciais.contaId || (contas[0] && contas[0].id));
@@ -73,19 +128,58 @@ function abrirFormLancamento(transacao, contas, categorias, iniciais = {}) {
         $('#contaId').val(String(contaId));
     }
 
-    const agora = agoraParaInput();
+    const quando = transacao ? String(transacao.dataTransacao) : agoraParaInput();
     $('#valor').val(transacao ? transacao.valor : '');
     $('#descricao').val(transacao ? transacao.descricao : '');
-    $('#dataTransacao').val(transacao
-        ? String(transacao.dataTransacao).slice(0, 16)
-        : (iniciais.data ? iniciais.data + agora.slice(10) : agora));
+    $('#dataTransacao').val((!transacao && iniciais.data) || quando.slice(0, 10));
+    $('#horaTransacao').val(quando.slice(11, 16));
+    $('#parcelas').val(1);
 
     $('#categoriaId').empty();
     alterarTipoLancamento(transacao ? transacao.tipo : 'D', transacao ? transacao.categoriaId : iniciais.categoriaId);
     abrirModal('#modalLancamento');
+    if (!transacao) {
+        $('#valor').trigger('focus');
+        carregarSugestoes();
+    }
 }
 
-async function salvarLancamento() {
+async function carregarSugestoes() {
+    if (formLancamento.sugestoes) {
+        return;
+    }
+    try {
+        formLancamento.sugestoes = await Transacao_Sugestoes();
+        const descricoes = [...new Set(formLancamento.sugestoes.map(s => s.descricao))];
+        $('#sugestoesDescricao').html(descricoes.map(d => `<option value="${escaparHTML(d)}"></option>`).join(''));
+    } catch (e) {
+        // Sem sugestões, o formulário funciona do mesmo jeito.
+    }
+}
+
+// Descrição igual a uma já usada: repete a categoria e a conta da última vez.
+function aplicarSugestao() {
+    const texto = $('#descricao').val().trim().toLowerCase();
+    if (!texto || formLancamento.editandoId || !formLancamento.sugestoes) {
+        return;
+    }
+
+    const iguais = formLancamento.sugestoes.filter(s => s.descricao.toLowerCase() === texto);
+    const sugestao = iguais.find(s => s.tipo === formLancamento.tipo) || iguais[0];
+    if (!sugestao) {
+        return;
+    }
+
+    if (!formLancamento.categoriaEscolhida) {
+        alterarTipoLancamento(sugestao.tipo, sugestao.categoriaId);
+    }
+    if (!formLancamento.contaEscolhida && formLancamento.contas.some(c => c.id === sugestao.contaId)) {
+        $('#contaId').val(String(sugestao.contaId));
+        atualizarParcelas();
+    }
+}
+
+async function salvarLancamento(adicionarOutro) {
     const descricao = $('#descricao').val().trim();
     const valor = numeroOuNulo($('#valor').val());
     const contaId = numeroOuNulo($('#contaId').val());
@@ -100,30 +194,62 @@ async function salvarLancamento() {
         return;
     }
 
+    const data = $('#dataTransacao').val();
     const payload = {
         descricao,
         valor,
         tipo: formLancamento.tipo,
-        dataTransacao: dataHoraInputParaApi($('#dataTransacao').val()),
+        dataTransacao: dataHoraInputParaApi(data && `${data}T${$('#horaTransacao').val() || '00:00'}`),
         contaId,
-        categoriaId
+        categoriaId,
+        parcelas: $('#campoParcelas').prop('hidden') ? null : numeroOuNulo($('#parcelas').val())
     };
 
     const id = formLancamento.editandoId;
     await salvarNoModal({
         modal: '#modalLancamento',
-        gravar: () => id ? Transacao_Alterar(id, payload) : Transacao_Incluir(payload),
-        aoSalvar: formLancamento.aoSalvar,
+        manterAberto: adicionarOutro,
+        botao: adicionarOutro ? '#btnSalvarOutro' : '[type="submit"]',
+        gravar: async () => {
+            const retorno = await (id ? Transacao_Alterar(id, payload) : Transacao_Incluir(payload));
+            formLancamento.sugestoes = null;
+            formLancamento.registrados++;
+            if (!adicionarOutro) {
+                // Quem fecha agora é este: o total dos anteriores vai na mensagem dele.
+                if (formLancamento.registrados > 1) {
+                    retorno.message = `${formLancamento.registrados} lançamentos registrados.`;
+                }
+                formLancamento.registrados = 0;
+            }
+            return retorno;
+        },
+        aoSalvar: adicionarOutro ? prepararProximoLancamento : formLancamento.aoSalvar,
         erro: id ? 'Não foi possível atualizar o lançamento.' : 'Não foi possível registrar o lançamento.'
     });
+}
+
+// Mantém dia, conta e categoria; limpa o que muda de um gasto para o outro.
+function prepararProximoLancamento() {
+    const total = formLancamento.registrados;
+    mostrarAlerta('#alertasModal', 'success', total === 1 ? 'Lançamento registrado. Pode digitar o próximo.' : `${total} lançamentos registrados. Pode digitar o próximo.`);
+    $('#valor, #descricao').val('');
+    $('#parcelas').val(1);
+    formLancamento.contaEscolhida = true;
+    formLancamento.categoriaEscolhida = false;
+    atualizarParcelas();
+    carregarSugestoes();
+    $('#valor').trigger('focus');
 }
 
 /* ===== Exclusão ===== */
 
 function confirmarExclusaoLancamento(t, aoExcluir) {
-    const mensagem = t.transferenciaId
-        ? `O lançamento "${t.descricao}" faz parte de uma transferência entre contas. Ao excluir, tanto a saída quanto a entrada correspondentes serão removidas.`
-        : `Tem certeza que deseja excluir o lançamento "${t.descricao}" no valor de ${formatarMoeda(t.valor)}? Esta ação não pode ser desfeita.`;
+    let mensagem = `Tem certeza que deseja excluir o lançamento "${t.descricao}" no valor de ${formatarMoeda(t.valor)}? Esta ação não pode ser desfeita.`;
+    if (t.transferenciaId) {
+        mensagem = `O lançamento "${t.descricao}" faz parte de uma transferência entre contas. Ao excluir, tanto a saída quanto a entrada correspondentes serão removidas.`;
+    } else if (t.parcela) {
+        mensagem = `"${t.descricao}" é uma compra em ${t.totalParcelas} parcelas. Ao excluir, todas as parcelas serão removidas.`;
+    }
 
     confirmarExclusao({
         titulo: 'Excluir lançamento',

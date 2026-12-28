@@ -6,6 +6,11 @@ $(function () {
     $('#dataTransacao').val(agoraParaInput());
 
     $('#btnInverter').on('click', function () {
+        const destino = contaPorId($('#contaDestinoId').val());
+        if (destino && destino.cartao) {
+            mostrarAlerta('#alertas', 'warning', 'Não é possível transferir a partir de um cartão de crédito.');
+            return;
+        }
         const origem = $('#contaOrigemId').val();
         $('#contaOrigemId').val($('#contaDestinoId').val());
         $('#contaDestinoId').val(origem);
@@ -50,18 +55,19 @@ async function carregarDados(silencioso) {
 }
 
 function renderizarFormulario() {
-    const poucas = contasTransferencia.length < 2;
+    // Cartão não é origem; como destino, é o pagamento da fatura.
+    const origens = contasSemCartao(contasTransferencia);
+    const poucas = contasTransferencia.length < 2 || origens.length === 0;
     $('#poucasContas').oculto(!poucas);
     $('#cartaoTransferencia').oculto(poucas);
     if (poucas) {
         return;
     }
 
-    const origem = $('#contaOrigemId').val() || contasTransferencia[0].id;
-    const destino = $('#contaDestinoId').val() || contasTransferencia[1].id;
-    const opcoes = htmlOpcoesContasComSaldo(contasTransferencia);
-    $('#contaOrigemId').html(opcoes).val(String(origem));
-    $('#contaDestinoId').html(opcoes).val(String(destino));
+    const origem = $('#contaOrigemId').val() || origens[0].id;
+    const destino = $('#contaDestinoId').val() || contasTransferencia.find(c => c.id !== Number(origem)).id;
+    $('#contaOrigemId').html(htmlOpcoesContasComSaldo(origens)).val(String(origem));
+    $('#contaDestinoId').html(htmlOpcoesContasComSaldo(contasTransferencia)).val(String(destino));
 
     // Categorias "Ambos" (a de transferência é uma delas); sem nenhuma, todas.
     const mistas = categoriasTransferencia.filter(c => c.tipo === 'A');

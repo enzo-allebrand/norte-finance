@@ -19,6 +19,10 @@ public class TransacaoService : ITransacaoService
     private const int TamanhoDescricao = 500;
     private const int TamanhoDescricaoTransferencia = 340;
     private const int TamanhoBusca = 100;
+    private const int MaximoParcelas = 48;
+    private const int MaximoPorPagina = 500;
+    private const int LancamentosParaSugestao = 1000;
+    private const int MaximoSugestoes = 300;
 
     private readonly IRepositoryBase<Transacao> _transacaoRepository;
     private readonly IRepositoryBase<Conta> _contaRepository;
@@ -41,6 +45,50 @@ public class TransacaoService : ITransacaoService
     }
 
     public List<TransacaoDTO> Listar(TransacaoFiltroDTO filtro, AuthData auth)
+        => Projetar(Ordenar(Filtrar(filtro, auth)));
+
+    public ExtratoPaginaDTO ListarPagina(TransacaoFiltroDTO filtro, int pagina, int tamanho, AuthData auth)
+    {
+        pagina = Math.Clamp(pagina, 1, 1_000_000);
+        tamanho = Math.Clamp(tamanho, 1, MaximoPorPagina);
+
+        var query = Filtrar(filtro, auth);
+        var totais = query
+            .GroupBy(x => x.Tipo)
+            .Select(g => new { g.Key, Quantidade = g.Count(), Total = g.Sum(x => x.Valor) })
+            .ToList();
+
+        return new ExtratoPaginaDTO
+        {
+            Itens = Projetar(Ordenar(query).Skip((pagina - 1) * tamanho).Take(tamanho)),
+            Quantidade = totais.Sum(x => x.Quantidade),
+            TotalReceitas = totais.Where(x => x.Key == TipoTransacao.Receita).Sum(x => x.Total),
+            TotalDespesas = totais.Where(x => x.Key == TipoTransacao.Despesa).Sum(x => x.Total)
+        };
+    }
+
+    public List<SugestaoLancamentoDTO> Sugestoes(AuthData auth)
+        => _transacaoRepository
+            .Query(x => x.UsuarioId == auth.IdUsuario && x.TransferenciaId == null)
+            .OrderByDescending(x => x.Id)
+            .Take(LancamentosParaSugestao)
+            .Select(x => new { x.Descricao, x.Tipo, x.CategoriaId, x.ContaId })
+            .AsEnumerable()
+            .DistinctBy(x => (x.Tipo, x.Descricao.ToLowerInvariant()))
+            .Take(MaximoSugestoes)
+            .Select(x => new SugestaoLancamentoDTO
+            {
+                Descricao = x.Descricao,
+                Tipo = x.Tipo.ParaCodigo(),
+                CategoriaId = x.CategoriaId,
+                ContaId = x.ContaId
+            })
+            .ToList();
+
+    private static IQueryable<Transacao> Ordenar(IQueryable<Transacao> query)
+        => query.OrderByDescending(x => x.DataTransacao).ThenByDescending(x => x.Id);
+
+    private IQueryable<Transacao> Filtrar(TransacaoFiltroDTO filtro, AuthData auth)
     {
         var query = _transacaoRepository.Query(x => x.UsuarioId == auth.IdUsuario);
 
@@ -79,6 +127,12 @@ public class TransacaoService : ITransacaoService
             query = query.Where(x => x.DataTransacao < fimExclusivo);
         }
 
+        if (filtro is { SemFuturos: true, DataFim: null })
+        {
+            var amanha = DateTime.Today.AddDays(1);
+            query = query.Where(x => x.DataTransacao < amanha);
+        }
+
         if (filtro.SemTransferencias)
         {
             query = query.Where(x => x.TransferenciaId == null);
@@ -91,19 +145,26 @@ public class TransacaoService : ITransacaoService
             query = query.Where(x => x.Descricao.ToLower().Contains(termo));
         }
 
-        return Projetar(query.OrderByDescending(x => x.DataTransacao).ThenByDescending(x => x.Id));
+        return query;
     }
 
     public List<TransacaoDTO> ListarUltimas(AuthData auth, int quantidade)
-        => Projetar(_transacaoRepository
-            .Query(x => x.UsuarioId == auth.IdUsuario)
+    {
+        var amanha = DateTime.Today.AddDays(1);
+        return Projetar(_transacaoRepository
+            .Query(x => x.UsuarioId == auth.IdUsuario && x.DataTransacao < amanha)
             .OrderByDescending(x => x.DataTransacao)
             .ThenByDescending(x => x.Id)
             .Take(quantidade));
+    }
 
     public TransacaoDTO Incluir(TransacaoRequestDTO request, AuthData auth, string? ip)
     {
         var dados = Validar(request, auth);
+        if (request.Parcelas is > 1)
+        {
+            return IncluirParcelado(request.Parcelas.Value, dados, auth, ip);
+        }
 
         var transacao = new Transacao
         {
@@ -125,6 +186,48 @@ public class TransacaoService : ITransacaoService
         return dto;
     }
 
+    private TransacaoDTO IncluirParcelado(int parcelas, DadosLancamento dados, AuthData auth, string? ip)
+    {
+        if (dados.Conta.Tipo != TipoConta.Cartao || dados.Tipo != TipoTransacao.Despesa)
+        {
+            throw new RegraNegocioException("Só despesa em cartão de crédito pode ser parcelada.");
+        }
+
+        if (parcelas > MaximoParcelas)
+        {
+            throw new RegraNegocioException($"O máximo é de {MaximoParcelas} parcelas.");
+        }
+
+        // Os centavos que não dividem vão na primeira parcela.
+        var valorParcela = Math.Floor(dados.Valor * 100 / parcelas) / 100;
+        if (valorParcela <= 0)
+        {
+            throw new RegraNegocioException("O valor é baixo demais para esse número de parcelas.");
+        }
+
+        var parcelamentoId = Guid.NewGuid();
+        var agora = DateTime.Now;
+        var lancamentos = Enumerable.Range(1, parcelas).Select(numero => new Transacao
+        {
+            Descricao = dados.Descricao,
+            Valor = numero == 1 ? dados.Valor - valorParcela * (parcelas - 1) : valorParcela,
+            Tipo = dados.Tipo,
+            DataTransacao = dados.Data.AddMonths(numero - 1),
+            ContaId = dados.Conta.Id,
+            CategoriaId = dados.Categoria.Id,
+            UsuarioId = auth.IdUsuario,
+            ParcelamentoId = parcelamentoId,
+            Parcela = numero,
+            TotalParcelas = parcelas,
+            DataCriacao = agora
+        }).ToList();
+        _transacaoRepository.InsertRange(lancamentos);
+
+        _logService.InsereLog(auth, $"Registrou a compra parcelada {parcelamentoId} ({parcelas}x, {Valores.FormatarReais(dados.Valor)}).", ip,
+            depois: JsonLog.Serializar(lancamentos.Select(Resumo)));
+        return Mapear(lancamentos[0], dados.Conta, dados.Categoria);
+    }
+
     public TransacaoDTO Alterar(int id, TransacaoRequestDTO request, AuthData auth, string? ip)
     {
         var transacao = BuscarDoUsuario(id, auth);
@@ -136,6 +239,11 @@ public class TransacaoService : ITransacaoService
 
         var antes = JsonLog.Serializar(Resumo(transacao));
         var dados = Validar(request, auth, transacao.DataTransacao);
+
+        if (transacao.ParcelamentoId.HasValue && (dados.Conta.Id != transacao.ContaId || dados.Tipo != transacao.Tipo))
+        {
+            throw new RegraNegocioException("Não é possível mudar a conta ou o tipo de uma parcela. Exclua a compra e registre novamente.");
+        }
 
         transacao.Descricao = dados.Descricao;
         transacao.Valor = dados.Valor;
@@ -167,6 +275,17 @@ public class TransacaoService : ITransacaoService
 
             _logService.InsereLog(auth, $"Excluiu a transferência {transferenciaId} (lançamentos {string.Join(", ", par.Select(x => x.Id))}).", ip,
                 antes: JsonLog.Serializar(par.Select(Resumo)));
+            return;
+        }
+
+        if (transacao.ParcelamentoId is { } parcelamentoId)
+        {
+            var parcelas = _transacaoRepository
+                .Query(x => x.ParcelamentoId == parcelamentoId && x.UsuarioId == auth.IdUsuario)
+                .ToList();
+            _transacaoRepository.RemoveRange(parcelas);
+            _logService.InsereLog(auth, $"Excluiu a compra parcelada {parcelamentoId} ({parcelas.Count} parcelas).", ip,
+                antes: JsonLog.Serializar(parcelas.Select(Resumo)));
             return;
         }
 
@@ -203,6 +322,11 @@ public class TransacaoService : ITransacaoService
 
         var origem = BuscarConta(request.ContaOrigemId.Value, auth, "Conta de origem não encontrada.");
         var destino = BuscarConta(request.ContaDestinoId.Value, auth, "Conta de destino não encontrada.");
+        if (origem.Tipo == TipoConta.Cartao)
+        {
+            throw new RegraNegocioException("Não é possível transferir a partir de um cartão de crédito.");
+        }
+
         var transferenciaId = Guid.NewGuid();
         var agora = DateTime.Now;
 
@@ -250,11 +374,14 @@ public class TransacaoService : ITransacaoService
     }
 
     public List<SaldoAgregadoDTO> AgregarSaldos(int usuarioId)
-        => _transacaoRepository
+    {
+        var amanha = DateTime.Today.AddDays(1);
+        return _transacaoRepository
             .Query(x => x.UsuarioId == usuarioId)
-            .GroupBy(x => new { x.ContaId, x.Tipo, Transferencia = x.TransferenciaId != null })
-            .Select(g => new SaldoAgregadoDTO(g.Key.ContaId, g.Key.Tipo, g.Key.Transferencia, g.Sum(x => x.Valor)))
+            .GroupBy(x => new { x.ContaId, x.Tipo, Transferencia = x.TransferenciaId != null, Futuro = x.DataTransacao >= amanha })
+            .Select(g => new SaldoAgregadoDTO(g.Key.ContaId, g.Key.Tipo, g.Key.Transferencia, g.Sum(x => x.Valor), g.Key.Futuro))
             .ToList();
+    }
 
     private record DadosLancamento(string Descricao, decimal Valor, TipoTransacao Tipo, DateTime Data, Conta Conta, Categoria Categoria);
 
@@ -388,7 +515,8 @@ public class TransacaoService : ITransacaoService
             : Texto.Limitar(baseTexto, maximoBase) + sufixo;
     }
 
-    private static List<TransacaoDTO> Projetar(IQueryable<Transacao> query)
+    // Também usado pelo painel.
+    public static List<TransacaoDTO> Projetar(IQueryable<Transacao> query)
         => query.Select(x => new TransacaoDTO
         {
             Id = x.Id,
@@ -401,7 +529,9 @@ public class TransacaoService : ITransacaoService
             ContaDescricao = x.Conta!.Descricao,
             CategoriaId = x.CategoriaId,
             CategoriaDescricao = x.Categoria!.Descricao,
-            LancamentoFixoId = x.LancamentoFixoId
+            LancamentoFixoId = x.LancamentoFixoId,
+            Parcela = x.Parcela,
+            TotalParcelas = x.TotalParcelas
         })
             .ToList();
 
@@ -418,7 +548,9 @@ public class TransacaoService : ITransacaoService
             ContaDescricao = conta.Descricao,
             CategoriaId = categoria.Id,
             CategoriaDescricao = categoria.Descricao,
-            LancamentoFixoId = x.LancamentoFixoId
+            LancamentoFixoId = x.LancamentoFixoId,
+            Parcela = x.Parcela,
+            TotalParcelas = x.TotalParcelas
         };
 
     private static object Resumo(Transacao x)

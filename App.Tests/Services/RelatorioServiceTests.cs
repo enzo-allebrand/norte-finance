@@ -18,7 +18,7 @@ public class RelatorioServiceTests
     {
         var log = Substitute.For<ILogService>();
         var transacaoService = new TransacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, MockHelper.CriarUnitOfWork(), log);
-        var agendaService = new AgendaService(_cenario.DiasSemGasto, _cenario.Transacoes, transacaoService, Substitute.For<ILancamentoFixoService>(), log);
+        var agendaService = new AgendaService(_cenario.DiasSemGasto, _cenario.Transacoes, _cenario.ContasPagar, transacaoService, Substitute.For<ILancamentoFixoService>(), log);
         _service = new RelatorioService(transacaoService, agendaService, _cenario.Contas, _cenario.Categorias, log);
 
         var transferencia = Guid.NewGuid();

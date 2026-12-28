@@ -37,8 +37,7 @@ public sealed class WebPushSender : IPushSender
             return;
         }
 
-        const string mensagemInvalida =
-            "Configuração 'WebPush' inválida: confira PublicKey, PrivateKey (base64url) e Subject (https:// ou mailto:).";
+        const string mensagemInvalida = "Configuração 'WebPush' inválida: confira PublicKey, PrivateKey (base64url) e Subject (https:// ou mailto:).";
         if (string.IsNullOrWhiteSpace(_options.Subject))
         {
             throw new InvalidOperationException(mensagemInvalida);

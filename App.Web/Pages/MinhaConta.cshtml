@@ -1,0 +1,48 @@
+@page "/minha-conta"
+@model App.Web.Pages.MinhaContaModel
+@{
+    ViewData["Title"] = "Minha conta";
+}
+
+<div class="page-header">
+    <div class="page-title-group">
+        <h1>Minha conta</h1>
+    </div>
+</div>
+
+<div id="alertas"></div>
+
+<section class="card lembrete-secao">
+    <h2 id="usuarioNome">&nbsp;</h2>
+    <p class="muted" id="usuarioEmail">&nbsp;</p>
+    <p class="muted">Seus dados são tratados conforme a <a href="/politica-privacidade" class="link-action">Política de Privacidade</a>.</p>
+</section>
+
+<section class="card lembrete-secao section-block">
+    <h2>Alterar senha</h2>
+    <p class="muted">Os outros aparelhos conectados serão desconectados.</p>
+    <form id="formSenha" class="form-stack form-senha" novalidate>
+        @* Para o gerenciador de senhas saber de qual conta é a senha. *@
+        <input type="email" id="emailSenha" autocomplete="username" hidden />
+        <label class="field">
+            <span>Senha atual</span>
+            <input type="password" id="senhaAtual" maxlength="100" autocomplete="current-password" required />
+        </label>
+        <label class="field">
+            <span>Nova senha</span>
+            <input type="password" id="novaSenha" minlength="6" maxlength="100" autocomplete="new-password" required placeholder="Mínimo de 6 caracteres" />
+        </label>
+        <label class="field">
+            <span>Repita a nova senha</span>
+            <input type="password" id="confirmacaoSenha" maxlength="100" autocomplete="new-password" required />
+        </label>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="btnAlterarSenha">Alterar senha</button>
+        </div>
+    </form>
+</section>
+
+@section Scripts
+{
+    <script src="~/js/pages/minha-conta.js" asp-append-version="true"></script>
+}

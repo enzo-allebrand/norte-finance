@@ -9,11 +9,12 @@ using App.Domain.Interfaces.Repositories;
 namespace App.Application.Services;
 
 // Agenda de gastos: o extrato (sem transferências) visto por dia, mais as ocorrências futuras dos lançamentos
-// fixos (previstas, nada é gravado) e a marca "Não tive gastos".
+// fixos e as contas a pagar (previstas, nada é gravado) e a marca "Não tive gastos".
 public class AgendaService : IAgendaService
 {
     private readonly IRepositoryBase<DiaSemGasto> _diaSemGastoRepository;
     private readonly IRepositoryBase<Transacao> _transacaoRepository;
+    private readonly IRepositoryBase<ContaPagar> _contaPagarRepository;
     private readonly ITransacaoService _transacaoService;
     private readonly ILancamentoFixoService _lancamentoFixoService;
     private readonly ILogService _logService;
@@ -21,12 +22,14 @@ public class AgendaService : IAgendaService
     public AgendaService(
         IRepositoryBase<DiaSemGasto> diaSemGastoRepository,
         IRepositoryBase<Transacao> transacaoRepository,
+        IRepositoryBase<ContaPagar> contaPagarRepository,
         ITransacaoService transacaoService,
         ILancamentoFixoService lancamentoFixoService,
         ILogService logService)
     {
         _diaSemGastoRepository = diaSemGastoRepository;
         _transacaoRepository = transacaoRepository;
+        _contaPagarRepository = contaPagarRepository;
         _transacaoService = transacaoService;
         _lancamentoFixoService = lancamentoFixoService;
         _logService = logService;
@@ -47,6 +50,7 @@ public class AgendaService : IAgendaService
             .Listar(new TransacaoFiltroDTO { DataInicio = inicio, DataFim = fim, SemTransferencias = true }, auth)
             .ToLookup(x => DateOnly.FromDateTime(x.DataTransacao));
         var previstos = Previstos(inicio, fim, auth);
+        var aPagar = ContasPagar(inicio, fim, auth);
         var semGastos = DiasSemGastos(inicio, fim, auth).ToHashSet();
 
         var dias = new List<AgendaDiaDTO>();
@@ -60,9 +64,9 @@ public class AgendaService : IAgendaService
                 TotalReceitas = doDia.Where(x => x.Tipo == "R").Sum(x => x.Valor),
                 SemGastos = semGastos.Contains(data),
                 PodeMarcarSemGastos = data <= hoje && !semGastos.Contains(data)
-                                      && !doDia.Any(x => x.Tipo == "D" && x.LancamentoFixoId is null),
+                                      && !doDia.Any(x => x.Tipo == "D" && x.LancamentoFixoId is null && x.Parcela is null or 1),
                 Lancamentos = doDia,
-                Previstos = previstos[data].ToList()
+                Previstos = previstos[data].Concat(aPagar[data]).ToList()
             });
         }
 
@@ -135,7 +139,7 @@ public class AgendaService : IAgendaService
         return marcados.Where(x => !comDespesa.Contains(x)).ToList();
     }
 
-    // Despesa que o usuário registrou: nem transferência, nem gerada por lançamento fixo.
+    // Despesa que o usuário registrou: nem transferência, nem gerada por lançamento fixo, nem parcela seguinte.
     private HashSet<DateOnly> DiasComDespesaDigitada(DateOnly inicio, DateOnly fim, AuthData auth)
     {
         var de = inicio.ToDateTime(TimeOnly.MinValue);
@@ -146,6 +150,7 @@ public class AgendaService : IAgendaService
                         && x.Tipo == TipoTransacao.Despesa
                         && x.TransferenciaId == null
                         && x.LancamentoFixoId == null
+                        && (x.Parcela == null || x.Parcela == 1)
                         && x.DataTransacao >= de
                         && x.DataTransacao < ateExclusivo)
             .Select(x => x.DataTransacao)
@@ -154,17 +159,22 @@ public class AgendaService : IAgendaService
             .ToHashSet();
     }
 
-    // ProximaOcorrencia (null = pausado ou encerrado) é a primeira data que a rotina ainda não gerou: dali para
-    // frente é previsão; antes dela o lançamento já existe ou foi excluído pelo usuário.
+    private ILookup<DateOnly, AgendaPrevistoDTO> ContasPagar(DateOnly inicio, DateOnly fim, AuthData auth)
+        => _contaPagarRepository
+            .Query(x => x.UsuarioId == auth.IdUsuario && x.TransacaoId == null && x.Vencimento >= inicio && x.Vencimento <= fim)
+            .Select(x => new { x.Id, x.Descricao, x.Valor, x.Vencimento, Categoria = x.Categoria!.Descricao })
+            .ToLookup(x => x.Vencimento, x => new AgendaPrevistoDTO
+            {
+                ContaPagarId = x.Id,
+                Descricao = x.Descricao,
+                Valor = x.Valor,
+                Tipo = "D",
+                CategoriaDescricao = x.Categoria
+            });
+
     private ILookup<DateOnly, AgendaPrevistoDTO> Previstos(DateOnly inicio, DateOnly fim, AuthData auth)
         => _lancamentoFixoService.Listar(auth)
-            .Where(x => x.ProximaOcorrencia is not null)
-            .SelectMany(x =>
-            {
-                var de = x.ProximaOcorrencia!.Value > inicio ? x.ProximaOcorrencia.Value : inicio;
-                var ate = x.DataFim is { } dataFim && dataFim < fim ? dataFim : fim;
-                return Recorrencia.Ocorrencias((RegraRecorrencia)x.Regra, x.Dia, de, ate).Select(data => (Data: data, Fixo: x));
-            })
+            .SelectMany(x => LancamentoFixoService.OcorrenciasPrevistas(x, inicio, fim).Select(data => (Data: data, Fixo: x)))
             .ToLookup(x => x.Data, x => new AgendaPrevistoDTO
             {
                 LancamentoFixoId = x.Fixo.Id,

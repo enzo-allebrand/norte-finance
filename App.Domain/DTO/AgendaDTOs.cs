@@ -9,7 +9,7 @@ public class AgendaMesDTO
     public decimal TotalGastos { get; set; }
     public decimal TotalReceitas { get; set; }
 
-    // Despesas fixas do mês que ainda não foram lançadas (não entram em TotalGastos).
+    // Despesas fixas e contas a pagar do mês que ainda não foram lançadas (não entram em TotalGastos).
     public decimal TotalPrevisto { get; set; }
     public int DiasSemGastos { get; set; }
     public List<AgendaDiaDTO> Dias { get; set; } = [];
@@ -30,10 +30,12 @@ public class AgendaDiaDTO
     public List<AgendaPrevistoDTO> Previstos { get; set; } = [];
 }
 
-// Ocorrência de lançamento fixo que ainda não virou lançamento.
+// Ocorrência de lançamento fixo ou conta a pagar que ainda não virou lançamento.
 public class AgendaPrevistoDTO
 {
-    public int LancamentoFixoId { get; set; }
+    // Um dos dois: de onde vem a previsão.
+    public int? LancamentoFixoId { get; set; }
+    public int? ContaPagarId { get; set; }
     public string Descricao { get; set; } = string.Empty;
     public decimal Valor { get; set; }
 

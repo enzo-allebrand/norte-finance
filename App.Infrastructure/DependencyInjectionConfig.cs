@@ -1,4 +1,5 @@
 using App.Domain.Interfaces.Infrastructure;
+using App.Infrastructure.Email;
 using App.Infrastructure.Push;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,5 +20,8 @@ public static class DependencyInjectionConfig
             .RemoveAllLoggers();
 
         services.AddSingleton<IPushSender, WebPushSender>();
+
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SecaoConfiguracao));
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
     }
 }

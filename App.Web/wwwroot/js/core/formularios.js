@@ -1,5 +1,5 @@
 // Formulários de cadastro (carregado em todas as páginas): opções de <select>, tipo receita/despesa, gravação no
-// modal e exclusão com confirmação. Convenção dos modais: alertas em #alertasModal, um botão type="submit".
+// modal e exclusão com confirmação. Convenção dos modais: alertas em #alertasModal, um botão type="submit". Página com dois modais: o segundo passa o próprio seletor em "alertas".
 
 /* ===== Campos ===== */
 
@@ -40,12 +40,18 @@ function preencherCategoriasDoTipo(modal, categorias, tipo, preferida) {
     return compativeis;
 }
 
+// Contas que podem pagar algo de fora (cartão não transfere nem paga fatura).
+function contasSemCartao(contas) {
+    return contas.filter(c => !c.cartao);
+}
+
 /* ===== Gravação e exclusão ===== */
 
 // gravar(): chama a API. aoSalvar(retorno): depois de fechar o modal. erro: texto se a API não mandar mensagem.
-async function salvarNoModal({ modal, gravar, aoSalvar, erro }) {
-    const $botao = $(modal).find('[type="submit"]');
-    limparAlertas('#alertasModal');
+// manterAberto: grava e deixa o modal aberto para o próximo. botao: o que mostra "Salvando..." (padrão: o de envio).
+async function salvarNoModal({ modal, gravar, aoSalvar, erro, manterAberto = false, alertas = '#alertasModal', botao = '[type="submit"]' }) {
+    const $botao = $(modal).find(botao);
+    limparAlertas(alertas);
     definirModalOcupado(modal, true);
     definirBotaoCarregando($botao, true, 'Salvando...');
 
@@ -53,14 +59,16 @@ async function salvarNoModal({ modal, gravar, aoSalvar, erro }) {
     try {
         retorno = await gravar();
     } catch (falha) {
-        mostrarErroApi('#alertasModal', falha, erro);
+        mostrarErroApi(alertas, falha, erro);
         return;
     } finally {
         definirModalOcupado(modal, false);
         definirBotaoCarregando($botao, false);
     }
 
-    fecharModal(modal);
+    if (!manterAberto) {
+        fecharModal(modal);
+    }
     await aoSalvar(retorno);
 }
 

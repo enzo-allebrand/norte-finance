@@ -1,10 +1,15 @@
 // Extrato: filtros, resumo do período filtrado, lançamentos (novo/editar/excluir).
 // Query string aceita: contaId, categoriaId (filtros iniciais) e novo=1 (abre o formulário).
+const TAMANHO_PAGINA = 50;
+const MAXIMO_PAGINA = 500;
+
 const estado = {
     contas: [],
     categorias: [],
     transacoes: [],
-    filtro: { contaId: '', categoriaId: '', tipo: '', dataInicio: '', dataFim: '', busca: '' }
+    // Do filtro inteiro, não só do que já foi carregado.
+    totais: { quantidade: 0, totalReceitas: 0, totalDespesas: 0 },
+    filtro: { contaId: '', categoriaId: '', tipo: '', dataInicio: '', dataFim: '', busca: '', futuros: false }
 };
 
 $(function () {
@@ -12,7 +17,12 @@ $(function () {
     estado.filtro.categoriaId = obterParametroUrl('categoriaId') || '';
 
     $('#btnNovo, #btnRegistrarVazio').on('click', abrirNovo);
+    $('#btnCarregarMais').on('click', carregarMais);
     $('#btnFiltros').on('click', alternarPainelFiltros);
+    $('#btnFuturos').on('click', () => {
+        estado.filtro.futuros = !estado.filtro.futuros;
+        buscarTransacoes();
+    });
     $('#btnAplicarFiltros').on('click', buscarTransacoes);
     $('#btnLimparFiltrosPainel, #btnLimparFiltrosVazio').on('click', limparFiltros);
 
@@ -77,6 +87,12 @@ function preencherSelectsFiltro() {
 
 const sequenciaBuscas = criarSequenciaBuscas();
 
+// Sem data final, o extrato vai até hoje; "Futuros" inclui as próximas parcelas do cartão.
+function filtroParaApi() {
+    const { futuros, ...filtro } = estado.filtro;
+    return { ...filtro, semFuturos: !futuros };
+}
+
 async function buscarTransacoes(silencioso) {
     sincronizarCamposFiltro();
     if (!silencioso) {
@@ -86,11 +102,16 @@ async function buscarTransacoes(silencioso) {
 
     const busca = sequenciaBuscas.proxima();
     try {
-        const transacoes = await Transacao_Listar(estado.filtro);
+        // Atualização silenciosa: traz de volta tudo que já estava na tela.
+        const tamanho = silencioso
+            ? Math.min(MAXIMO_PAGINA, Math.max(TAMANHO_PAGINA, Math.ceil(estado.transacoes.length / TAMANHO_PAGINA) * TAMANHO_PAGINA))
+            : TAMANHO_PAGINA;
+        const pagina = await Transacao_Listar(filtroParaApi(), 1, tamanho);
         if (!sequenciaBuscas.ehUltima(busca)) {
             return;
         }
-        estado.transacoes = transacoes;
+        estado.transacoes = pagina.itens;
+        estado.totais = pagina;
         renderizarLista();
     } catch (erro) {
         if (sequenciaBuscas.ehUltima(busca)) {
@@ -100,6 +121,26 @@ async function buscarTransacoes(silencioso) {
         if (sequenciaBuscas.ehUltima(busca)) {
             $('#carregando').oculto(true);
         }
+    }
+}
+
+async function carregarMais() {
+    const busca = sequenciaBuscas.proxima();
+    const $botao = $('#btnCarregarMais');
+    definirBotaoCarregando($botao, true, 'Carregando...');
+    try {
+        const pagina = await Transacao_Listar(filtroParaApi(), Math.floor(estado.transacoes.length / TAMANHO_PAGINA) + 1, TAMANHO_PAGINA);
+        if (sequenciaBuscas.ehUltima(busca)) {
+            // Lançamento criado em outra tela desloca as páginas: não repete o que já está aqui.
+            const conhecidos = new Set(estado.transacoes.map(t => t.id));
+            estado.transacoes = estado.transacoes.concat(pagina.itens.filter(t => !conhecidos.has(t.id)));
+            estado.totais = pagina;
+        }
+    } catch (erro) {
+        mostrarErroApi('#alertas', erro, 'Erro ao carregar mais lançamentos.');
+    } finally {
+        definirBotaoCarregando($botao, false);
+        renderizarLista();
     }
 }
 
@@ -122,7 +163,7 @@ function alternarPainelFiltros() {
 }
 
 function limparFiltros() {
-    estado.filtro = { contaId: '', categoriaId: '', tipo: '', dataInicio: '', dataFim: '', busca: '' };
+    estado.filtro = { contaId: '', categoriaId: '', tipo: '', dataInicio: '', dataFim: '', busca: '', futuros: false };
     buscarTransacoes();
 }
 
@@ -139,8 +180,14 @@ function sincronizarCamposFiltro() {
         $(this).toggleClass('active', String($(this).data('filtro-tipo')) === f.tipo);
     });
 
-    // O botão Relatório leva os mesmos filtros.
-    $('#btnRelatorio').attr('href', '/relatorio' + montarQueryString(f));
+    $('#btnFuturos').toggleClass('active', f.futuros).attr('aria-pressed', String(f.futuros)).oculto(Boolean(f.dataFim));
+
+    // O botão Relatório leva os mesmos filtros. Sem filtro nenhum, ele abre no período padrão dele.
+    const { futuros, ...filtroRelatorio } = f;
+    if (!futuros && !f.dataFim && (f.dataInicio || f.contaId || f.categoriaId)) {
+        filtroRelatorio.dataFim = hojeIso();
+    }
+    $('#btnRelatorio').attr('href', '/relatorio' + montarQueryString(filtroRelatorio));
 
     const extras = filtrosExtrasAtivos();
     $('#rotuloFiltros').text(extras > 0 ? `Filtros (${extras})` : 'Filtros');
@@ -171,8 +218,8 @@ function htmlChip(texto, chaves, rotulo) {
 
 function renderizarLista() {
     const lista = estado.transacoes;
-    const receitas = lista.filter(t => t.tipo === 'R').reduce((soma, t) => soma + Number(t.valor), 0);
-    const despesas = lista.filter(t => t.tipo === 'D').reduce((soma, t) => soma + Number(t.valor), 0);
+    const receitas = Number(estado.totais.totalReceitas);
+    const despesas = Number(estado.totais.totalDespesas);
     const saldo = receitas - despesas;
 
     $('#resumoEntradas').text('+' + formatarMoeda(receitas));
@@ -180,6 +227,8 @@ function renderizarLista() {
     $('#resumoSaldo').text(formatarMoeda(saldo)).toggleClass('positive', saldo > 0).toggleClass('negative', saldo < 0);
 
     const vazio = lista.length === 0;
+    $('#rodapeLista').oculto(lista.length >= estado.totais.quantidade);
+    $('#contagemLista').text(`${lista.length} de ${estado.totais.quantidade}`);
     $('#vazio').oculto(!vazio);
     $('#btnLimparFiltrosVazio').oculto(!temQualquerFiltro());
     $('#btnRegistrarVazio').oculto(temQualquerFiltro());

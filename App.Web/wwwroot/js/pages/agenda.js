@@ -189,14 +189,18 @@ function renderizarDia() {
     $('#btnSemGastos').text(dia.semGastos ? 'Desfazer' : 'Não tive gastos');
 }
 
+// Fixo (lançado sozinho no dia) ou conta a pagar (o usuário confirma na tela dela).
 function htmlPrevisto(p) {
+    const conta = Boolean(p.contaPagarId);
     return htmlLinhaFeed({
         classe: 'feed-row-previsto',
         icone: htmlIconeTransacao(p),
         titulo: p.descricao,
-        href: '/fixos',
-        etiquetas: '<span class="badge badge-fixo">Fixo</span><span class="badge">Previsto</span>',
-        meta: `${p.categoriaDescricao} · ${p.contaDescricao}`,
+        href: conta ? '/contas-a-pagar' : '/fixos',
+        etiquetas: conta
+            ? '<span class="badge badge-expense">A pagar</span>'
+            : '<span class="badge badge-fixo">Fixo</span><span class="badge">Previsto</span>',
+        meta: conta ? p.categoriaDescricao : `${p.categoriaDescricao} · ${p.contaDescricao}`,
         valor: valorComSinal(p.tipo, p.valor),
         classeValor: classeDoTipo(p.tipo)
     });

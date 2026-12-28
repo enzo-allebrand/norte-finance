@@ -23,4 +23,12 @@ public class Transacao
     public int? LancamentoFixoId { get; set; }
     public LancamentoFixo? LancamentoFixo { get; set; }
     public DateTime DataCriacao { get; set; }
+
+    // Compra parcelada no cartão: um lançamento por parcela, com o mesmo ParcelamentoId.
+    public Guid? ParcelamentoId { get; set; }
+    public int? Parcela { get; set; }
+    public int? TotalParcelas { get; set; }
+
+    // Identificador do banco (FITID do OFX): evita importar o mesmo movimento duas vezes.
+    public string? IdentificadorBanco { get; set; }
 }

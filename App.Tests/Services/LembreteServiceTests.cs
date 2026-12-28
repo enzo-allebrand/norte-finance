@@ -20,13 +20,14 @@ public class LembreteServiceTests
     private readonly RepositorioFake<DiaSemGasto> _dias = new();
     private readonly IPushSender _push = Substitute.For<IPushSender>();
     private readonly ILogErroService _logErro = Substitute.For<ILogErroService>();
+    private readonly RepositorioFake<ContaPagar> _contasPagar = new();
     private readonly LembreteService _service;
 
     public LembreteServiceTests()
     {
         _push.Configurado.Returns(true);
         Responder(ResultadoPush.Enviado);
-        _service = new LembreteService(_configuracoes, _inscricoes, _dias, _push, MockHelper.CriarUnitOfWork(),
+        _service = new LembreteService(_configuracoes, _inscricoes, _dias, _contasPagar, _push, MockHelper.CriarUnitOfWork(),
             Substitute.For<ILogService>(), _logErro);
     }
 

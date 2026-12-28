@@ -1,10 +1,14 @@
 // Contas: saldo de cada conta, total e cadastro/edição/exclusão.
 let contas = [];
 let contaEditandoId = null;
+let cadastrandoCartao = false;
 
 $(function () {
     $('#btnNova, #btnPrimeiraConta').on('click', () => abrirFormulario(null));
     $('#modalConta [data-fechar-modal]').on('click', () => fecharModal('#modalConta'));
+    $('#tipoConta [data-cartao]').on('click', function () {
+        definirCartao($(this).data('cartao') === 'sim');
+    });
     $('#formConta').on('submit', function (evento) {
         evento.preventDefault();
         salvar();
@@ -37,7 +41,8 @@ async function carregarContas(silencioso) {
 
 function renderizar() {
     const vazio = contas.length === 0;
-    const total = contas.reduce((soma, c) => soma + Number(c.saldoAtual), 0);
+    // Cartão é dívida: não entra no total disponível.
+    const total = contasSemCartao(contas).reduce((soma, c) => soma + Number(c.saldoAtual), 0);
 
     $('#vazio').oculto(!vazio);
     $('#totalContas').oculto(vazio);
@@ -46,11 +51,21 @@ function renderizar() {
 }
 
 function htmlConta(c) {
+    const detalhe = c.cartao
+        ? `<span class="muted">${c.limite === null ? `Fecha dia ${c.diaFechamento}, vence dia ${c.diaVencimento}` : `Disponível: ${formatarMoeda(c.limiteDisponivel)}`}</span>
+                <a href="/contas/fatura?contaId=${encodeURIComponent(c.id)}" class="link-action">Fatura</a>`
+        : `<span class="account-mini-flow num">
+                    <span class="positive">+${formatarMoeda(c.totalReceitas)}</span>
+                    <span>·</span>
+                    <span class="negative">-${formatarMoeda(c.totalDespesas)}</span>
+                </span>
+                <a href="/transacoes?contaId=${encodeURIComponent(c.id)}" class="link-action">Extrato</a>`;
+
     return `
         <article class="card account-manage-card">
             <div class="account-manage-head">
                 <div class="account-manage-title">
-                    <span class="account-tile-icon" aria-hidden="true">${ICONES.conta}</span>
+                    <span class="account-tile-icon" aria-hidden="true">${c.cartao ? ICONES.cartao : ICONES.conta}</span>
                     <h2>${escaparHTML(c.descricao)}</h2>
                 </div>
                 <div class="row-actions">
@@ -62,17 +77,28 @@ function htmlConta(c) {
             <strong class="account-manage-balance num${c.saldoAtual < 0 ? ' negative' : ''}">${formatarMoeda(c.saldoAtual)}</strong>
 
             <div class="account-manage-footer">
-                <span class="account-mini-flow num">
-                    <span class="positive">+${formatarMoeda(c.totalReceitas)}</span>
-                    <span>·</span>
-                    <span class="negative">-${formatarMoeda(c.totalDespesas)}</span>
-                </span>
-                <a href="/transacoes?contaId=${encodeURIComponent(c.id)}" class="link-action">Extrato</a>
+                ${detalhe}
             </div>
         </article>`;
 }
 
+function definirCartao(cartao) {
+    cadastrandoCartao = cartao;
+    $('#tipoConta [data-cartao]').each(function () {
+        const marcado = ($(this).data('cartao') === 'sim') === cartao;
+        $(this).toggleClass('active', marcado).attr('aria-checked', String(marcado));
+    });
+    $('#camposCartao').oculto(!cartao);
+    $('#campoSaldoInicial').oculto(cartao);
+}
+
 function abrirFormulario(conta) {
+    // O tipo não muda depois do cadastro.
+    $('#tipoConta').oculto(Boolean(conta));
+    definirCartao(Boolean(conta && conta.cartao));
+    $('#limite').val(conta && conta.limite !== null ? conta.limite : '');
+    $('#diaFechamento').val(conta ? conta.diaFechamento : '');
+    $('#diaVencimento').val(conta ? conta.diaVencimento : '');
     contaEditandoId = conta ? conta.id : null;
     limparAlertas('#alertasModal');
     $('#tituloModalConta').text(conta ? 'Editar conta' : 'Nova conta');
@@ -89,7 +115,15 @@ async function salvar() {
         return;
     }
 
-    const payload = { descricao, saldoInicial: numeroOuNulo($('#saldoInicial').val()) ?? 0 };
+    const payload = cadastrandoCartao
+        ? {
+            descricao,
+            cartao: true,
+            limite: numeroOuNulo($('#limite').val()),
+            diaFechamento: numeroOuNulo($('#diaFechamento').val()),
+            diaVencimento: numeroOuNulo($('#diaVencimento').val())
+        }
+        : { descricao, saldoInicial: numeroOuNulo($('#saldoInicial').val()) ?? 0 };
     const id = contaEditandoId;
     await salvarNoModal({
         modal: '#modalConta',

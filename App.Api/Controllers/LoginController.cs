@@ -21,9 +21,13 @@ public class LoginController : NorteFinanceControllerBase
 
     [HttpPost("Logar")]
     [EnableRateLimiting(Startup.PoliticaLogin)]
-    public ActionResult<RetornoApi> Logar([FromBody] LoginRequestDTO request)
+    public async Task<ActionResult<RetornoApi>> Logar([FromBody] LoginRequestDTO request, CancellationToken cancellationToken)
     {
-        var login = _service.Logar(request, ObterIp());
+        var login = await _service.Logar(request, ObterIp(), cancellationToken);
+        if (login.Auth is null)
+        {
+            return Ok(RetornoApi.Sucesso(new { confirmacaoPendente = true }, "Confirme seu e-mail com o código que enviamos."));
+        }
 
         if (request.ManterConectado)
         {

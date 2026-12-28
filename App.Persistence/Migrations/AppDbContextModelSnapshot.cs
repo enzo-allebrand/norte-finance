@@ -50,6 +50,54 @@ namespace App.Persistence.Migrations
                     b.ToTable("Categoria");
                 });
 
+            modelBuilder.Entity("App.Domain.Entities.CodigoVerificacao", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CodigoHash")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTime>("EnviadoEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("EnviosNaJanela")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ExpiraEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("Finalidade")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("InicioJanela")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Versao")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "Finalidade")
+                        .IsUnique();
+
+                    b.ToTable("CodigoVerificacao");
+                });
+
             modelBuilder.Entity("App.Domain.Entities.Conta", b =>
                 {
                     b.Property<int>("Id")
@@ -66,9 +114,22 @@ namespace App.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<int?>("DiaFechamento")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("DiaVencimento")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("Limite")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
                     b.Property<decimal>("SaldoInicial")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("integer");
 
                     b.Property<int>("UsuarioId")
                         .HasColumnType("integer");
@@ -78,6 +139,64 @@ namespace App.Persistence.Migrations
                     b.HasIndex("UsuarioId");
 
                     b.ToTable("Conta");
+                });
+
+            modelBuilder.Entity("App.Domain.Entities.ContaPagar", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CategoriaId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("DataCriacao")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("DiaVencimento")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Mensal")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ProximaGerada")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("TransacaoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateOnly>("Vencimento")
+                        .HasColumnType("date");
+
+                    b.Property<uint>("Versao")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoriaId");
+
+                    b.HasIndex("TransacaoId");
+
+                    b.HasIndex("UsuarioId", "Vencimento");
+
+                    b.ToTable("ContaPagar");
                 });
 
             modelBuilder.Entity("App.Domain.Entities.DiaSemGasto", b =>
@@ -346,6 +465,34 @@ namespace App.Persistence.Migrations
                     b.ToTable("LogOperacoes");
                 });
 
+            modelBuilder.Entity("App.Domain.Entities.Orcamento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CategoriaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoriaId");
+
+                    b.HasIndex("UsuarioId", "CategoriaId")
+                        .IsUnique();
+
+                    b.ToTable("Orcamento");
+                });
+
             modelBuilder.Entity("App.Domain.Entities.Transacao", b =>
                 {
                     b.Property<int>("Id")
@@ -371,13 +518,26 @@ namespace App.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<string>("IdentificadorBanco")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<int?>("LancamentoFixoId")
                         .HasColumnType("integer");
+
+                    b.Property<int?>("Parcela")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("ParcelamentoId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Tipo")
                         .IsRequired()
                         .HasMaxLength(1)
                         .HasColumnType("character varying(1)");
+
+                    b.Property<int?>("TotalParcelas")
+                        .HasColumnType("integer");
 
                     b.Property<Guid?>("TransferenciaId")
                         .HasColumnType("uuid");
@@ -393,9 +553,11 @@ namespace App.Persistence.Migrations
 
                     b.HasIndex("CategoriaId");
 
-                    b.HasIndex("ContaId");
+                    b.HasIndex("ParcelamentoId");
 
                     b.HasIndex("TransferenciaId");
+
+                    b.HasIndex("ContaId", "IdentificadorBanco");
 
                     b.HasIndex("LancamentoFixoId", "DataTransacao")
                         .IsUnique();
@@ -421,6 +583,9 @@ namespace App.Persistence.Migrations
                         .HasMaxLength(180)
                         .HasColumnType("character varying(180)");
 
+                    b.Property<bool>("EmailConfirmado")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -430,6 +595,9 @@ namespace App.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
+
+                    b.Property<int>("VersaoSessao")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -450,6 +618,17 @@ namespace App.Persistence.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("App.Domain.Entities.CodigoVerificacao", b =>
+                {
+                    b.HasOne("App.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("App.Domain.Entities.Conta", b =>
                 {
                     b.HasOne("App.Domain.Entities.Usuario", "Usuario")
@@ -457,6 +636,32 @@ namespace App.Persistence.Migrations
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("App.Domain.Entities.ContaPagar", b =>
+                {
+                    b.HasOne("App.Domain.Entities.Categoria", "Categoria")
+                        .WithMany()
+                        .HasForeignKey("CategoriaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("App.Domain.Entities.Transacao", "Transacao")
+                        .WithMany()
+                        .HasForeignKey("TransacaoId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("App.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Categoria");
+
+                    b.Navigation("Transacao");
 
                     b.Navigation("Usuario");
                 });
@@ -517,6 +722,25 @@ namespace App.Persistence.Migrations
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("App.Domain.Entities.Orcamento", b =>
+                {
+                    b.HasOne("App.Domain.Entities.Categoria", "Categoria")
+                        .WithMany()
+                        .HasForeignKey("CategoriaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("App.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Categoria");
 
                     b.Navigation("Usuario");
                 });

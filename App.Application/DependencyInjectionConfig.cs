@@ -11,6 +11,7 @@ public static class DependencyInjectionConfig
     {
         services.AddTransient<ILoginService, LoginService>();
         services.AddTransient<IUsuarioService, UsuarioService>();
+        services.AddTransient<ICodigoVerificacaoService, CodigoVerificacaoService>();
         services.AddTransient<IContaService, ContaService>();
         services.AddTransient<ICategoriaService, CategoriaService>();
         services.AddTransient<ITransacaoService, TransacaoService>();
@@ -19,6 +20,12 @@ public static class DependencyInjectionConfig
         services.AddTransient<IRelatorioService, RelatorioService>();
         services.AddTransient<IAgendaService, AgendaService>();
         services.AddTransient<ILembreteService, LembreteService>();
+        services.AddTransient<IFaturaService, FaturaService>();
+        services.AddTransient<IContaPagarService, ContaPagarService>();
+        services.AddTransient<IOrcamentoService, OrcamentoService>();
+        services.AddTransient<IPainelService, PainelService>();
+        services.AddTransient<IEstimativaService, EstimativaService>();
+        services.AddTransient<IImportacaoService, ImportacaoService>();
 
         // Logs
         services.AddTransient<ILogService, LogService>();

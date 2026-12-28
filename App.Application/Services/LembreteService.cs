@@ -11,7 +11,7 @@ using App.Domain.Interfaces.Repositories;
 namespace App.Application.Services;
 
 // Lembrete diário de registrar os gastos, por Web Push. Sai todo dia no horário escolhido, exceto quando o dia
-// já foi marcado como "Não tive gastos".
+// já foi marcado como "Não tive gastos" e não há conta vencendo.
 public class LembreteService : ILembreteService
 {
     public static readonly TimeOnly HorarioPadrao = new(20, 0);
@@ -21,6 +21,7 @@ public class LembreteService : ILembreteService
     private readonly IRepositoryBase<LembreteConfiguracao> _configuracaoRepository;
     private readonly IRepositoryBase<InscricaoPush> _inscricaoRepository;
     private readonly IRepositoryBase<DiaSemGasto> _diaSemGastoRepository;
+    private readonly IRepositoryBase<ContaPagar> _contaPagarRepository;
     private readonly IPushSender _pushSender;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogService _logService;
@@ -30,6 +31,7 @@ public class LembreteService : ILembreteService
         IRepositoryBase<LembreteConfiguracao> configuracaoRepository,
         IRepositoryBase<InscricaoPush> inscricaoRepository,
         IRepositoryBase<DiaSemGasto> diaSemGastoRepository,
+        IRepositoryBase<ContaPagar> contaPagarRepository,
         IPushSender pushSender,
         IUnitOfWork unitOfWork,
         ILogService logService,
@@ -38,6 +40,7 @@ public class LembreteService : ILembreteService
         _configuracaoRepository = configuracaoRepository;
         _inscricaoRepository = inscricaoRepository;
         _diaSemGastoRepository = diaSemGastoRepository;
+        _contaPagarRepository = contaPagarRepository;
         _pushSender = pushSender;
         _unitOfWork = unitOfWork;
         _logService = logService;
@@ -170,16 +173,13 @@ public class LembreteService : ILembreteService
                     _configuracaoRepository.Update(configuracao);
                 });
 
-                if (_diaSemGastoRepository.Query(x => x.UsuarioId == configuracao.UsuarioId && x.Data == hoje).Any())
+                var notificacao = MontarLembrete(configuracao.UsuarioId, hoje);
+                if (notificacao is null)
                 {
                     continue;
                 }
 
-                var enviados = await EnviarParaUsuario(configuracao.UsuarioId,
-                    new NotificacaoPush("Como foram os gastos de hoje?",
-                        "Registre o que você gastou ou marque que não teve gastos.",
-                        $"/agenda?data={hoje.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}"),
-                    cancellationToken);
+                var enviados = await EnviarParaUsuario(configuracao.UsuarioId, notificacao, cancellationToken);
                 if (enviados > 0)
                 {
                     avisados++;
@@ -191,6 +191,28 @@ public class LembreteService : ILembreteService
             }
         }
         return avisados;
+    }
+
+    // Uma notificação só por dia: as contas que vencem até amanhã entram no mesmo aviso. Sem valores nem nomes,
+    // porque aparece na tela bloqueada.
+    private NotificacaoPush? MontarLembrete(int usuarioId, DateOnly hoje)
+    {
+        var semGastos = _diaSemGastoRepository.Query(x => x.UsuarioId == usuarioId && x.Data == hoje).Any();
+        var amanha = hoje.AddDays(1);
+        var vencendo = _contaPagarRepository
+            .Query(x => x.UsuarioId == usuarioId && x.TransacaoId == null && x.Vencimento <= amanha)
+            .Count();
+        var textoContas = vencendo == 1 ? "Você tem 1 conta vencida ou vencendo até amanhã."
+            : $"Você tem {vencendo} contas vencidas ou vencendo até amanhã.";
+
+        if (semGastos)
+        {
+            return vencendo > 0 ? new NotificacaoPush("Contas a pagar", textoContas, "/contas-a-pagar") : null;
+        }
+
+        return new NotificacaoPush("Como foram os gastos de hoje?",
+            "Registre o que você gastou ou marque que não teve gastos." + (vencendo > 0 ? " " + textoContas : ""),
+            $"/agenda?data={hoje.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
     }
 
     private async Task<int> EnviarParaUsuario(int usuarioId, NotificacaoPush notificacao, CancellationToken cancellationToken)

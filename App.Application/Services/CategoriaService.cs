@@ -17,17 +17,20 @@ public class CategoriaService : ICategoriaService
     private readonly IRepositoryBase<Categoria> _categoriaRepository;
     private readonly IRepositoryBase<Transacao> _transacaoRepository;
     private readonly IRepositoryBase<LancamentoFixo> _fixoRepository;
+    private readonly IRepositoryBase<ContaPagar> _contaPagarRepository;
     private readonly ILogService _logService;
 
     public CategoriaService(
         IRepositoryBase<Categoria> categoriaRepository,
         IRepositoryBase<Transacao> transacaoRepository,
         IRepositoryBase<LancamentoFixo> fixoRepository,
+        IRepositoryBase<ContaPagar> contaPagarRepository,
         ILogService logService)
     {
         _categoriaRepository = categoriaRepository;
         _transacaoRepository = transacaoRepository;
         _fixoRepository = fixoRepository;
+        _contaPagarRepository = contaPagarRepository;
         _logService = logService;
     }
 
@@ -85,6 +88,11 @@ public class CategoriaService : ICategoriaService
         if (_fixoRepository.Query(x => x.CategoriaId == id && x.UsuarioId == auth.IdUsuario).Any())
         {
             throw new RegraNegocioException("Não é possível excluir uma categoria usada em lançamentos fixos. Altere ou exclua o lançamento fixo antes.");
+        }
+
+        if (_contaPagarRepository.Query(x => x.CategoriaId == id && x.UsuarioId == auth.IdUsuario).Any())
+        {
+            throw new RegraNegocioException("Não é possível excluir uma categoria usada em contas a pagar. Altere ou exclua a conta a pagar antes.");
         }
 
         _categoriaRepository.Remove(categoria);

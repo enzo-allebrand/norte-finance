@@ -44,16 +44,39 @@
         <div id="alertasModal"></div>
 
         <form id="formConta" class="form-stack" novalidate>
+            <div class="segmented" id="tipoConta" role="radiogroup" aria-label="Tipo da conta">
+                <button type="button" data-cartao="nao" role="radio">Conta</button>
+                <button type="button" data-cartao="sim" role="radio">Cartão de crédito</button>
+            </div>
+
             <label class="field">
-                <span>Nome da conta</span>
+                <span>Nome</span>
                 <input type="text" id="descricao" maxlength="150" required placeholder="Ex.: Conta Corrente, Poupança, Carteira" />
             </label>
 
-            <label class="field">
+            <label class="field" id="campoSaldoInicial">
                 <span>Saldo inicial (R$)</span>
                 <input type="number" class="input-amount num" id="saldoInicial" step="0.01" min="-9999999999.99" max="9999999999.99" />
                 <span class="field-hint">Saldo disponível antes dos lançamentos</span>
             </label>
+
+            <div class="form-stack" id="camposCartao" hidden>
+                <label class="field">
+                    <span>Limite (R$)</span>
+                    <input type="number" class="num" id="limite" step="0.01" min="0" max="9999999999.99" inputmode="decimal" placeholder="Opcional" />
+                </label>
+                <div class="form-row-2">
+                    <label class="field">
+                        <span>Dia do fechamento</span>
+                        <input type="number" id="diaFechamento" min="1" max="31" step="1" inputmode="numeric" placeholder="Ex.: 3" />
+                        <span class="field-hint">Compra neste dia já vai para a próxima fatura</span>
+                    </label>
+                    <label class="field">
+                        <span>Dia do vencimento</span>
+                        <input type="number" id="diaVencimento" min="1" max="31" step="1" inputmode="numeric" placeholder="Ex.: 10" />
+                    </label>
+                </div>
+            </div>
 
             <div class="form-actions">
                 <button type="button" class="btn btn-secondary" data-fechar-modal>Cancelar</button>

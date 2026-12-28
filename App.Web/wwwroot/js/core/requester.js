@@ -153,7 +153,7 @@ function extrairMensagemErro(erro, fallback) {
 }
 
 function _EhRotaDeAcesso(url) {
-    return Boolean(url) && (url.indexOf('Login/') === 0 || url.indexOf('Usuario/Cadastrar') === 0);
+    return /^(Login\/|Usuario\/(Cadastrar|ConfirmarEmail|SolicitarRecuperacao|RedefinirSenha))/.test(url || '');
 }
 
 // Evita empilhar vários redirecionamentos quando várias requisições falham juntas.

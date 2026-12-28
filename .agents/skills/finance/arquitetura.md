@@ -9,7 +9,7 @@ App.Api             Controllers finas, Startup (DI, JWT, rate limit, CORS), Erro
 App.Application     Services (regra de negócio + auditoria)
 App.Domain          Entities, DTOs, Enums, Exceptions, Interfaces (Application, Repositories, Infrastructure)
 App.Persistence     AppDbContext, RepositoryBase<T>, UnitOfWork, Migrations
-App.Infrastructure  Serviços externos: envio de Web Push
+App.Infrastructure  Serviços externos: Web Push e e-mail (SMTP)
 App.Common          Utilitários sem dependência (Criptografia, JsonLog, Texto, Valores, CalendarioDiasUteis)
 App.Web             Razor Pages "casca" + jQuery: o conteúdo vem da API via JS (wwwroot/js)
 App.Tests           xUnit v3 + NSubstitute, RepositorioFake<T> em memória, fixture Cenario
@@ -35,7 +35,7 @@ Projeto novo na solução também precisa entrar no `Dockerfile.api` (dois `COPY
 - Em rotina que percorre vários usuários com um só contexto, grave dentro de `ExecuteInTransaction` mesmo que
   seja uma gravação: sem a limpeza do ChangeTracker, a falha de um derruba os seguintes.
 - Concorrência otimista entre rotina e usuário: `public uint Versao` + `.IsRowVersion()` (`xmin`; o Npgsql não
-  gera coluna). Em uso em `LancamentoFixo` e `LembreteConfiguracao`.
+  gera coluna). Em uso em `LancamentoFixo`, `LembreteConfiguracao`, `CodigoVerificacao` e `ContaPagar`.
 - `DateTime` sem fuso, horário de Brasília (container com `TZ=America/Sao_Paulo`). Só data: `DateOnly`.
 - `decimal` com `HasPrecision(12, 2)`. Enums gravados como letra (`R`, `D`, `A`); `RegraRecorrencia` como int.
 - Mudou entidade ou `AppDbContext` → gere migration (o CI barra modelo sem migration). Elas rodam no boot da
@@ -59,8 +59,10 @@ O worker só agenda e cria o scope; a regra fica no service e recebe a data/hora
 
   | Arquivo | O que tem |
   |---------|-----------|
-  | `functions.js` | moeda, datas (`hojeIso`, `dataParaIso`, `dataIsoValida`, `NOMES_MESES`), alertas, modal, `criarSequenciaBuscas`, `htmlLinhaFeed`, `htmlBotaoEditar`/`Excluir`, `valorComSinal`, `lerArmazenado`/`gravarArmazenado` |
-  | `formularios.js` | `htmlOpcoes`, `marcarTipoNoModal`, `preencherCategoriasDoTipo`, `salvarNoModal`, `confirmarExclusao` |
+  | `functions.js` | moeda, datas (`hojeIso`, `dataParaIso`, `dataIsoValida`, `NOMES_MESES`), alertas, modal, `criarSequenciaBuscas`, `htmlLinhaFeed`, `htmlEtiquetaVencimento`, `htmlBarraLimite`, `htmlBotaoEditar`/`Excluir`, `valorComSinal`, `lerArmazenado`/`gravarArmazenado` |
+  | `formularios.js` | `htmlOpcoes`, `marcarTipoNoModal`, `preencherCategoriasDoTipo`, `contasSemCartao`, `salvarNoModal`, `confirmarExclusao` |
+  | `lancamentos.js` | formulário e linha de lançamento, parcelas, sugestões |
+  | `graficos.js` | `desenharGrafico` |
   | `requester.js` | `Get`/`Post`/`Put`/`Delete`, `montarQueryString`, `extrairDadosRetorno` |
 
 - Topo de modal (título + fechar): `<partial name="_ModalTopo" model='("idDoTitulo", "Título")' />`.

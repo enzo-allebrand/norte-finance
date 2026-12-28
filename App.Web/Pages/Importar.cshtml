@@ -1,0 +1,58 @@
+@page "/importar"
+@model App.Web.Pages.ImportarModel
+@{
+    ViewData["Title"] = "Importar extrato";
+}
+
+<div class="page-header">
+    <div class="page-title-group">
+        <h1>Importar extrato do banco</h1>
+    </div>
+</div>
+
+<p class="intro-texto">No aplicativo ou site do banco, exporte o extrato em <strong>OFX</strong> (preferível) ou CSV e escolha o arquivo aqui.
+    Nada é gravado antes de você conferir. O arquivo não fica guardado.</p>
+
+<div id="alertas"></div>
+
+<form class="card form-stack" id="formArquivo" novalidate>
+    <div class="form-row-2">
+        <label class="field">
+            <span>Conta ou cartão do extrato</span>
+            <select id="contaId" required></select>
+        </label>
+        <label class="field">
+            <span>Arquivo</span>
+            <input type="file" id="arquivo" accept=".ofx,.csv,.txt" required />
+        </label>
+    </div>
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary" id="btnAnalisar" disabled>Conferir</button>
+    </div>
+</form>
+
+<section class="section-block" id="revisao" hidden>
+    <div class="section-title-row">
+        <h2 class="section-label" id="resumoRevisao"></h2>
+        <button type="button" class="link-action link-botao" id="btnInverter">Inverter entradas e saídas</button>
+    </div>
+    <p class="muted" id="avisoDuplicados" hidden>Os que parecem repetidos vêm desmarcados.</p>
+
+    <div class="card card-flush">
+        <label class="check-row importar-todos">
+            <input type="checkbox" id="marcarTodos" />
+            <span>Marcar todos</span>
+        </label>
+        <div class="feed-list" id="listaItens"></div>
+    </div>
+
+    <div class="importar-rodape">
+        <span class="muted" id="resumoSelecao" aria-live="polite"></span>
+        <button type="button" class="btn btn-primary" id="btnImportar">Importar</button>
+    </div>
+</section>
+
+@section Scripts
+{
+    <script src="~/js/pages/importar.js" asp-append-version="true"></script>
+}

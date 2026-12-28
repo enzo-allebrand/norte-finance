@@ -13,6 +13,9 @@ public class ControllersSegurancaTests
     [
         "LoginController.Logar",
         "UsuarioController.Cadastrar",
+        "UsuarioController.ConfirmarEmail",
+        "UsuarioController.SolicitarRecuperacao",
+        "UsuarioController.RedefinirSenha",
         "ErrorController.Handle"
     ];
 
