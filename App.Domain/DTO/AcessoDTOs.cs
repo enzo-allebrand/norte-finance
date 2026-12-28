@@ -32,6 +32,10 @@ public class AlterarSenhaRequestDTO
 {
     public string? SenhaAtual { get; set; }
     public string? NovaSenha { get; set; }
+
+    // Inscrição de notificações deste aparelho, a única mantida.
+    [NaoLogar]
+    public string? EndpointAtual { get; set; }
 }
 
 // Cadastro guiado do primeiro acesso: contas e categorias gravadas juntas.

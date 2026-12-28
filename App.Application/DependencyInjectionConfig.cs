@@ -11,6 +11,8 @@ public static class DependencyInjectionConfig
     {
         services.AddTransient<ILoginService, LoginService>();
         services.AddTransient<IUsuarioService, UsuarioService>();
+        services.AddSingleton<IFilaRecuperacaoSenha, FilaRecuperacaoSenha>();
+        services.AddSingleton<LimiteSolicitante>();
         services.AddTransient<ICodigoVerificacaoService, CodigoVerificacaoService>();
         services.AddTransient<IContaService, ContaService>();
         services.AddTransient<ICategoriaService, CategoriaService>();

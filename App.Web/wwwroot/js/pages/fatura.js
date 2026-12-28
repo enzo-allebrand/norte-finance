@@ -31,7 +31,9 @@ async function carregar(mes) {
             renderizar();
         }
     } catch (erro) {
-        mostrarErroApi('#alertas', erro, 'Erro ao carregar a fatura.');
+        if (sequenciaFaturas.ehUltima(busca)) {
+            mostrarErroApi('#alertas', erro, 'Erro ao carregar a fatura.');
+        }
     } finally {
         $('#carregando').oculto(true);
     }

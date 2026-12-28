@@ -208,6 +208,12 @@ function campoCsv(valor) {
     return /[";\r\n]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
 }
 
+// Texto que começa com =, +, - ou @ seria executado como fórmula pelo Excel; a descrição pode vir de terceiros (extrato importado).
+function textoCsv(valor) {
+    const texto = String(valor ?? '');
+    return /^\s*[=+\-@]/.test(texto) ? `'${texto}` : texto;
+}
+
 function baixarCsv() {
     if (!relatorioAtual) {
         return;
@@ -218,10 +224,10 @@ function baixarCsv() {
         const valor = (t.tipo === 'R' ? 1 : -1) * Number(t.valor);
         linhas.push([
             formatarDataHora(t.dataTransacao),
-            t.descricao,
+            textoCsv(t.descricao),
             t.tipo === 'R' ? 'Entrada' : 'Saída',
-            t.categoriaDescricao,
-            t.contaDescricao,
+            textoCsv(t.categoriaDescricao),
+            textoCsv(t.contaDescricao),
             valor.toFixed(2).replace('.', ','),
             t.transferenciaId ? 'Sim' : 'Não',
             t.lancamentoFixoId ? 'Sim' : 'Não'

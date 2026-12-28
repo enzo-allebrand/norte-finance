@@ -35,7 +35,10 @@ Projeto novo na solução também precisa entrar no `Dockerfile.api` (dois `COPY
 - Em rotina que percorre vários usuários com um só contexto, grave dentro de `ExecuteInTransaction` mesmo que
   seja uma gravação: sem a limpeza do ChangeTracker, a falha de um derruba os seguintes.
 - Concorrência otimista entre rotina e usuário: `public uint Versao` + `.IsRowVersion()` (`xmin`; o Npgsql não
-  gera coluna). Em uso em `LancamentoFixo`, `LembreteConfiguracao`, `CodigoVerificacao` e `ContaPagar`.
+  gera coluna). Em uso em `LancamentoFixo`, `LembreteConfiguracao`, `CodigoVerificacao`, `ContaPagar` e `Usuario`.
+- **"Consulta e só grava se não existir" sem índice único:** use `_unitOfWork.ExecuteExclusivo(idUsuario, ...)`, com a
+  consulta dentro da ação (as operações do usuário esperam umas pelas outras). Em uso na importação, na transferência,
+  no primeiro acesso e nas inscrições de push.
 - `DateTime` sem fuso, horário de Brasília (container com `TZ=America/Sao_Paulo`). Só data: `DateOnly`.
 - `decimal` com `HasPrecision(12, 2)`. Enums gravados como letra (`R`, `D`, `A`); `RegraRecorrencia` como int.
 - Mudou entidade ou `AppDbContext` → gere migration (o CI barra modelo sem migration). Elas rodam no boot da
@@ -71,7 +74,8 @@ O worker só agenda e cria o scope; a regra fica no service e recebe a data/hora
   `core/lancamentos.js`. Não duplique na página.
 - Mostrar/ocultar: `$(el).oculto(true|false)`, nunca `.prop('hidden', ...)`.
 - `id="conteudo"` é do `<main>` do layout: não reutilize em página (ocultá-lo esconde a tela inteira).
-- Busca disparada por filtro usa `criarSequenciaBuscas()`; botão de gravar usa `definirBotaoCarregando` antes
+- Busca disparada por filtro e recarga de lista depois de gravar usam `criarSequenciaBuscas()`; botão que depende de
+  dados carregados nasce `disabled` no `.cshtml`; botão de gravar usa `definirBotaoCarregando` antes
   do `await`.
 - Navegação: topnav no desktop; no celular, bottom-nav (Início, Agenda, Extrato, Contas, Mais). Tela que mora no
   "Mais" entra também na lista de `marcarNavegacaoAtiva` (`core/layout.js`). O topnav está no limite de largura

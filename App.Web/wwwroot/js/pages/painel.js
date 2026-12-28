@@ -95,7 +95,7 @@ function renderizarEstimativa(e) {
     $('#listaEstimativa').html(e.itens.map(i => htmlLinhaFeed({
         icone: htmlIconeTransacao({ tipo: 'D' }),
         titulo: i.descricao,
-        meta: `${ORIGENS_ESTIMATIVA[i.origem]} · ${formatarData(i.data)}`,
+        meta: `${ORIGENS_ESTIMATIVA[i.origem]} · ${i.data < e.mes ? 'venceu em ' : ''}${formatarData(i.data)}`,
         valor: formatarMoeda(i.valor)
     })).join(''));
 }

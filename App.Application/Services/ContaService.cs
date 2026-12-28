@@ -103,10 +103,11 @@ public class ContaService : IContaService
             antes: JsonLog.Serializar(Resumo(conta)));
     }
 
-    // Saldo atual = inicial + receitas - despesas da conta (transferências incluídas).
+    // Saldo atual = inicial + receitas - despesas da conta até hoje (transferências incluídas). No cartão entram também
+    // as próximas parcelas: a compra inteira já ocupa o limite.
     public static ContaSaldoDTO MontarSaldo(Conta conta, IEnumerable<SaldoAgregadoDTO> agregados)
     {
-        var daConta = agregados.Where(x => x.ContaId == conta.Id).ToList();
+        var daConta = agregados.Where(x => x.ContaId == conta.Id && (!x.Futuro || conta.Tipo == TipoConta.Cartao)).ToList();
         var receitas = daConta.Where(x => x.Tipo == TipoTransacao.Receita).Sum(x => x.Total);
         var despesas = daConta.Where(x => x.Tipo == TipoTransacao.Despesa).Sum(x => x.Total);
         var saldo = conta.SaldoInicial + receitas - despesas;

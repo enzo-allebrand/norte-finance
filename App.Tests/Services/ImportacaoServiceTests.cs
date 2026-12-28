@@ -33,7 +33,7 @@ public class ImportacaoServiceTests
     {
         var log = Substitute.For<ILogService>();
         var transacoes = new TransacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, MockHelper.CriarUnitOfWork(), log);
-        _service = new ImportacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, transacoes, log);
+        _service = new ImportacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, transacoes, MockHelper.CriarUnitOfWork(), log);
     }
 
     private ImportacaoAnaliseDTO Analisar(string conteudo, int conta = 10)
@@ -155,4 +155,73 @@ public class ImportacaoServiceTests
         }, MockHelper.Auth(), null));
         Assert.Empty(_cenario.Transacoes.Dados);
     }
+
+    private const string CsvInvertido = "data;descricao;valor\n01/03/2026;Uber;15,00\n";
+
+    [Fact]
+    public void Analisar_Invertido_ReconheceRepetidoDoTipoCerto()
+    {
+        _cenario.Lancar(1, _cenario.Corrente, _cenario.Mercado, TipoTransacao.Despesa, 15m, new DateTime(2026, 3, 1), "Uber");
+
+        Assert.Null(Analisar(CsvInvertido).Itens[0].Duplicado);
+        var item = _service.Analisar(new AnalisarImportacaoRequestDTO { ContaId = 10, Conteudo = CsvInvertido, Inverter = true }, MockHelper.Auth()).Itens[0];
+        Assert.Equal(("D", "Já está no extrato", 31), (item.Tipo, item.Duplicado, item.CategoriaId));
+    }
+
+    [Fact]
+    public void Importar_BancoQueRepeteIdentificador_NaoPerdeMovimento()
+    {
+        var antigo = _cenario.Lancar(1, _cenario.Corrente, _cenario.Mercado, TipoTransacao.Despesa, 7m, new DateTime(2026, 2, 1), "Bar");
+        antigo.IdentificadorBanco = "A1";
+
+        var item = Analisar(Ofx).Itens[0];
+        Assert.Null(item.Duplicado);
+        item.CategoriaId = 31;
+        Assert.Equal((1, 0), _service.Confirmar(new ConfirmarImportacaoRequestDTO { ContaId = 10, Itens = [item] }, MockHelper.Auth(), null));
+
+        // Editado pelo usuário depois de importado: continua reconhecido.
+        _cenario.Transacoes.Dados[^1].Valor = 50m;
+        Assert.Equal("Já importado", Analisar(Ofx).Itens[0].Duplicado);
+    }
+
+    [Theory]
+    [InlineData(12, "R", 10)]
+    [InlineData(10, "D", 12)]
+    public void Confirmar_PagamentoDeFatura_ViraTransferencia(int conta, string tipo, int outra)
+    {
+        _cenario.Contas.Dados.Add(new Conta { Id = 12, Descricao = "Cartão", Tipo = TipoConta.Cartao, DiaFechamento = 10, DiaVencimento = 17, UsuarioId = Cenario.Usuario });
+
+        _service.Confirmar(Pagamento(conta, tipo, outra), MockHelper.Auth(), null);
+
+        var par = _cenario.Transacoes.Dados;
+        Assert.Equal([(10, TipoTransacao.Despesa), (12, TipoTransacao.Receita)], par.Select(x => (x.ContaId, x.Tipo)).Order());
+        Assert.NotNull(par[0].TransferenciaId);
+        Assert.Equal(par[0].TransferenciaId, par[1].TransferenciaId);
+        Assert.All(par, x => Assert.Equal(_cenario.Transferencia.Id, x.CategoriaId));
+
+        // O extrato do outro lado, com a data do banco um dia depois, é reconhecido.
+        var analise = Analisar("data;descricao;valor\n01/03/2026;Loja;30,00\n01/03/2026;Bar;20,00\n02/03/2026;Pgto;-50,00\n", outra);
+        Assert.Equal([null, null, "Parece uma transferência"], analise.Itens.Select(x => x.Duplicado));
+    }
+
+    [Theory]
+    [InlineData(10, "R", 12)]
+    [InlineData(10, "D", 11)]
+    [InlineData(12, "D", 10)]
+    [InlineData(12, "R", 20)]
+    [InlineData(12, "R", 12)]
+    public void Confirmar_PagamentoDeFaturaInvalido_LancaRegraNegocio(int conta, string tipo, int outra)
+    {
+        _cenario.Contas.Dados.Add(new Conta { Id = 12, Descricao = "Cartão", Tipo = TipoConta.Cartao, DiaFechamento = 10, DiaVencimento = 17, UsuarioId = Cenario.Usuario });
+
+        Assert.Throws<RegraNegocioException>(() => _service.Confirmar(Pagamento(conta, tipo, outra), MockHelper.Auth(), null));
+        Assert.Empty(_cenario.Transacoes.Dados);
+    }
+
+    private static ConfirmarImportacaoRequestDTO Pagamento(int conta, string tipo, int outra)
+        => new()
+        {
+            ContaId = conta,
+            Itens = [new ImportacaoItemDTO { Data = new DateOnly(2026, 3, 1), Descricao = "Pagamento", Valor = 50m, Tipo = tipo, TransferenciaContaId = outra }]
+        };
 }

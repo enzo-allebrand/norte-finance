@@ -84,7 +84,7 @@ public class LembreteService : ILembreteService
 
         InscricaoPushValidador.Validar(request);
 
-        _unitOfWork.ExecuteInTransaction(() =>
+        _unitOfWork.ExecuteExclusivo(auth.IdUsuario, () =>
         {
             // Sem filtro por usuário de propósito: o endpoint é do navegador e só ele o conhece. Quem ativa agora
             // passa a ser o dono (o dono anterior não pode continuar recebendo aqui).
@@ -121,14 +121,17 @@ public class LembreteService : ILembreteService
 
     public void RemoverAparelho(string? endpoint, AuthData auth, string? ip)
     {
-        var inscricao = _inscricaoRepository.Query(x => x.Endpoint == endpoint && x.UsuarioId == auth.IdUsuario).FirstOrDefault();
-        if (inscricao is null)
+        _unitOfWork.ExecuteExclusivo(auth.IdUsuario, () =>
         {
-            return;
-        }
+            var inscricao = _inscricaoRepository.Query(x => x.Endpoint == endpoint && x.UsuarioId == auth.IdUsuario).FirstOrDefault();
+            if (inscricao is null)
+            {
+                return;
+            }
 
-        _inscricaoRepository.Remove(inscricao);
-        _logService.InsereLog(auth, "Desativou as notificações em um aparelho.", ip);
+            _inscricaoRepository.Remove(inscricao);
+            _logService.InsereLog(auth, "Desativou as notificações em um aparelho.", ip);
+        });
     }
 
     public async Task<int> EnviarTeste(AuthData auth, CancellationToken cancellationToken)
@@ -220,10 +223,12 @@ public class LembreteService : ILembreteService
         var inscricoes = _inscricaoRepository.Query(x => x.UsuarioId == usuarioId).ToList();
         var resultados = await Task.WhenAll(inscricoes.Select(x => _pushSender.Enviar(x, notificacao, cancellationToken)));
 
-        var expiradas = inscricoes.Where((_, i) => resultados[i] == ResultadoPush.InscricaoExpirada).ToList();
+        var expiradas = inscricoes.Where((_, i) => resultados[i] == ResultadoPush.InscricaoExpirada).Select(x => x.Id).ToList();
         if (expiradas.Count > 0)
         {
-            _unitOfWork.ExecuteInTransaction(() => _inscricaoRepository.RemoveRange(expiradas));
+            // Relidas: durante o envio, o usuário pode ter removido o aparelho ou trocado a senha.
+            _unitOfWork.ExecuteExclusivo(usuarioId, () => _inscricaoRepository.RemoveRange(
+                _inscricaoRepository.Query(x => x.UsuarioId == usuarioId && expiradas.Contains(x.Id)).ToList()));
         }
         return resultados.Count(x => x == ResultadoPush.Enviado);
     }
@@ -234,13 +239,20 @@ public class LembreteService : ILembreteService
     private void GravarConfiguracao(LembreteConfiguracao? existente, bool ativo, TimeOnly horario, AuthData auth, DateTime agora)
     {
         var configuracao = existente ?? new LembreteConfiguracao { UsuarioId = auth.IdUsuario };
+        var mudouHorario = configuracao.Horario != horario;
+        var hoje = DateOnly.FromDateTime(agora);
         configuracao.Ativo = ativo;
         configuracao.Horario = horario;
 
         // Horário que já passou começa a valer amanhã, em vez de disparar assim que salvar.
         if (horario <= TimeOnly.FromDateTime(agora))
         {
-            configuracao.UltimoEnvio = DateOnly.FromDateTime(agora);
+            configuracao.UltimoEnvio = hoje;
+        }
+        // Novo horário ainda hoje: vale hoje mesmo.
+        else if (mudouHorario && configuracao.UltimoEnvio == hoje)
+        {
+            configuracao.UltimoEnvio = null;
         }
 
         if (existente is null)

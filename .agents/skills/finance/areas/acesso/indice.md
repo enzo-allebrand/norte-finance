@@ -22,7 +22,12 @@ E-mail: `IEmailSender` → `App.Infrastructure/Email/SmtpEmailSender` (MailKit, 
   24 h. Se o e-mail falha, o código é descartado e dá para pedir outro na hora.
 - **Trocar ou redefinir a senha derruba as outras sessões:** `Usuario.VersaoSessao` sobe e a API recusa token com o claim
   `versao_sessao` antigo.
-- Recuperação responde igual para e-mail sem cadastro.
+- **Recuperação responde igual, e no mesmo tempo, para e-mail sem cadastro:** a requisição só enfileira
+  (`FilaRecuperacaoSenha`) e o `RecuperacaoSenhaWorker` envia. Falha de envio aparece só no log.
+- **`LimiteSolicitante`** (em memória): 5 pedidos e 10 tentativas por rede + e-mail em 24 h, para quem só conhece o
+  e-mail não gastar os limites da conta.
+- Trocar ou redefinir a senha também apaga as inscrições de push dos outros aparelhos (`EndpointAtual` é mantido); cada um
+  se inscreve de novo ao entrar.
 - Sem `Email__Usuario`/`Email__Senha`: em Development o código sai no console da API; em produção o envio é recusado
   com aviso.
 - **Primeiro acesso:** a modal aparece para quem não tem conta cadastrada e grava contas e categorias escolhidas numa

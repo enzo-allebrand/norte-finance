@@ -48,9 +48,9 @@ public class UsuarioController : NorteFinanceControllerBase
     [HttpPost("SolicitarRecuperacao")]
     [AllowAnonymous]
     [EnableRateLimiting(Startup.PoliticaCadastro)]
-    public async Task<ActionResult<RetornoApi>> SolicitarRecuperacao([FromBody] SolicitarRecuperacaoRequestDTO request, CancellationToken cancellationToken)
+    public ActionResult<RetornoApi> SolicitarRecuperacao([FromBody] SolicitarRecuperacaoRequestDTO request)
     {
-        await _service.SolicitarRecuperacao(request.Email, ObterIp(), cancellationToken);
+        _service.SolicitarRecuperacao(request.Email, ObterIp());
         return Ok(RetornoApi.Sucesso(message: "Se houver um cadastro com este e-mail, o código chega em instantes."));
     }
 

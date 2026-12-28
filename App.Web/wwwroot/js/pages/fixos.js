@@ -11,6 +11,7 @@ const estadoFixos = {
 
 let _temporizadorSimulacao = null;
 const sequenciaSimulacoes = criarSequenciaBuscas();
+const sequenciaFixos = criarSequenciaBuscas();
 
 $(function () {
     $('#btnNovo, #btnPrimeiro').on('click', () => abrirFormulario(null));
@@ -32,7 +33,7 @@ $(function () {
         abrirFormulario(estadoFixos.fixos.find(f => f.id === Number($(this).data('editar'))));
     });
     $('#listaFixos').on('click', '[data-status]', function () {
-        alternarStatus(estadoFixos.fixos.find(f => f.id === Number($(this).data('status'))));
+        alternarStatus(estadoFixos.fixos.find(f => f.id === Number($(this).data('status'))), $(this));
     });
     $('#listaFixos').on('click', '[data-excluir]', function () {
         solicitarExclusao(estadoFixos.fixos.find(f => f.id === Number($(this).data('excluir'))));
@@ -41,16 +42,22 @@ $(function () {
     carregar();
 });
 
+// Duas gravações seguidas: a lista mais antiga não pode chegar por último.
 async function carregar(silencioso) {
     if (!silencioso) {
         $('#carregando').oculto(false);
     }
 
+    const busca = sequenciaFixos.proxima();
     try {
         const [fixos, contas, categorias] = await Promise.all([LancamentoFixo_Listar(), Conta_Listar(), Categoria_Listar()]);
+        if (!sequenciaFixos.ehUltima(busca)) {
+            return;
+        }
         estadoFixos.fixos = fixos;
         estadoFixos.contas = contas;
         estadoFixos.categorias = categorias;
+        $('#btnNovo').prop('disabled', false);
         renderizar();
     } catch (erro) {
         mostrarErroApi('#alertas', erro, 'Erro ao carregar os lançamentos fixos.');
@@ -245,16 +252,19 @@ async function salvar() {
     });
 }
 
-async function alternarStatus(fixo) {
+async function alternarStatus(fixo, $botao) {
     if (!fixo) {
         return;
     }
 
+    $botao.prop('disabled', true);
     try {
         const retorno = await LancamentoFixo_AlterarStatus(fixo.id, !fixo.ativo);
         await concluirAlteracao(retorno);
     } catch (erro) {
         mostrarErroApi('#alertas', erro, 'Não foi possível alterar o lançamento fixo.');
+    } finally {
+        $botao.prop('disabled', false);
     }
 }
 

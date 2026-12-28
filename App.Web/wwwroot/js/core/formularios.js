@@ -50,6 +50,10 @@ function contasSemCartao(contas) {
 // gravar(): chama a API. aoSalvar(retorno): depois de fechar o modal. erro: texto se a API não mandar mensagem.
 // manterAberto: grava e deixa o modal aberto para o próximo. botao: o que mostra "Salvando..." (padrão: o de envio).
 async function salvarNoModal({ modal, gravar, aoSalvar, erro, manterAberto = false, alertas = '#alertasModal', botao = '[type="submit"]' }) {
+    // Já está gravando (Enter repetido, outro botão): uma vez só.
+    if ($(modal).attr('data-ocupado')) {
+        return;
+    }
     const $botao = $(modal).find(botao);
     limparAlertas(alertas);
     definirModalOcupado(modal, true);

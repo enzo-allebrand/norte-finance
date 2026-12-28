@@ -207,12 +207,13 @@ public class TransacaoService : ITransacaoService
 
         var parcelamentoId = Guid.NewGuid();
         var agora = DateTime.Now;
+        var primeiraFatura = FaturaService.MesDaFatura(DateOnly.FromDateTime(dados.Data), dados.Conta.DiaFechamento!.Value);
         var lancamentos = Enumerable.Range(1, parcelas).Select(numero => new Transacao
         {
             Descricao = dados.Descricao,
             Valor = numero == 1 ? dados.Valor - valorParcela * (parcelas - 1) : valorParcela,
             Tipo = dados.Tipo,
-            DataTransacao = dados.Data.AddMonths(numero - 1),
+            DataTransacao = DataDaParcela(dados.Data, numero - 1, primeiraFatura, dados.Conta.DiaFechamento!.Value),
             ContaId = dados.Conta.Id,
             CategoriaId = dados.Categoria.Id,
             UsuarioId = auth.IdUsuario,
@@ -226,6 +227,17 @@ public class TransacaoService : ITransacaoService
         _logService.InsereLog(auth, $"Registrou a compra parcelada {parcelamentoId} ({parcelas}x, {Valores.FormatarReais(dados.Valor)}).", ip,
             depois: JsonLog.Serializar(lancamentos.Select(Resumo)));
         return Mapear(lancamentos[0], dados.Conta, dados.Categoria);
+    }
+
+    // Mesmo dia nos meses seguintes. Em mês curto, a data ou o fechamento recuam para o último dia e a parcela cairia
+    // na fatura vizinha: nesse caso usa o dia mais próximo dentro da fatura certa (uma parcela por fatura).
+    private static DateTime DataDaParcela(DateTime compra, int meses, DateOnly primeiraFatura, int diaFechamento)
+    {
+        var data = compra.AddMonths(meses);
+        var fatura = primeiraFatura.AddMonths(meses);
+        var abertura = FaturaService.NoDia(fatura.AddMonths(-1), diaFechamento).ToDateTime(TimeOnly.FromDateTime(compra));
+        var ultimoDia = FaturaService.NoDia(fatura, diaFechamento).AddDays(-1).ToDateTime(TimeOnly.FromDateTime(compra));
+        return data < abertura ? abertura : data > ultimoDia ? ultimoDia : data;
     }
 
     public TransacaoDTO Alterar(int id, TransacaoRequestDTO request, AuthData auth, string? ip)
@@ -330,12 +342,16 @@ public class TransacaoService : ITransacaoService
         var transferenciaId = Guid.NewGuid();
         var agora = DateTime.Now;
 
-        var lancamentos = _unitOfWork.ExecuteInTransaction(() =>
+        List<Transacao> lancamentos = [];
+        _unitOfWork.ExecuteExclusivo(auth.IdUsuario, () =>
         {
-            var categoria = ResolverCategoriaTransferencia(request.CategoriaId, auth);
+            var categoria = request.CategoriaId is { } categoriaId
+                ? _categoriaRepository.Query(x => x.Id == categoriaId && x.UsuarioId == auth.IdUsuario).FirstOrDefault()
+                  ?? throw new RegraNegocioException("Categoria informada não encontrada.")
+                : CategoriaTransferencia(auth);
 
-            var par = new List<Transacao>
-            {
+            lancamentos =
+            [
                 new()
                 {
                     Descricao = DescricaoComSufixo(descricaoBase, $" (para {destino.Descricao})"),
@@ -360,11 +376,10 @@ public class TransacaoService : ITransacaoService
                     UsuarioId = auth.IdUsuario,
                     DataCriacao = agora
                 }
-            };
+            ];
 
             // Um SaveChanges só: saída e entrada são gravadas juntas ou nenhuma.
-            _transacaoRepository.InsertRange(par);
-            return par;
+            _transacaoRepository.InsertRange(lancamentos);
         });
 
         _logService.InsereLog(auth,
@@ -478,15 +493,8 @@ public class TransacaoService : ITransacaoService
         => _transacaoRepository.Query(x => x.Id == id && x.UsuarioId == auth.IdUsuario).FirstOrDefault()
            ?? throw new RegraNegocioException(MensagemNaoEncontrada);
 
-    // Informada: precisa ser do usuário. Vazia: a categoria "Transferência" (Ambos) dele, criada se não existir.
-    private Categoria ResolverCategoriaTransferencia(int? categoriaId, AuthData auth)
+    public Categoria CategoriaTransferencia(AuthData auth)
     {
-        if (categoriaId.HasValue)
-        {
-            return _categoriaRepository.Query(x => x.Id == categoriaId.Value && x.UsuarioId == auth.IdUsuario).FirstOrDefault()
-                   ?? throw new RegraNegocioException("Categoria informada não encontrada.");
-        }
-
         var existente = _categoriaRepository
             .Query(x => x.UsuarioId == auth.IdUsuario && x.Tipo == TipoCategoria.Ambos && x.Descricao.ToLower().StartsWith("transfer"))
             .OrderBy(x => x.Id)

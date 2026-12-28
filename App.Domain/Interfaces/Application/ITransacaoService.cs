@@ -1,5 +1,6 @@
 using App.Domain.DTO;
 using App.Domain.DTO.Auth;
+using App.Domain.Entities;
 
 namespace App.Domain.Interfaces.Application;
 
@@ -28,6 +29,9 @@ public interface ITransacaoService
 
     // Grava a saída na origem e a entrada no destino com o mesmo TransferenciaId. Devolve o id.
     Guid Transferir(TransferenciaRequestDTO request, AuthData auth, string? ip);
+
+    // A categoria "Transferência" (Ambos) do usuário, criada se não existir. Chamar dentro de ExecuteExclusivo.
+    Categoria CategoriaTransferencia(AuthData auth);
 
     // Somas por conta/tipo/transferência/futuro, calculadas no banco.
     List<SaldoAgregadoDTO> AgregarSaldos(int usuarioId);

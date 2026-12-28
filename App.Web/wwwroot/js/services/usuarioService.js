@@ -17,8 +17,8 @@ async function Usuario_RedefinirSenha(payload) {
 }
 
 // As outras sessões são encerradas; esta recebe um token novo.
-async function Usuario_AlterarSenha(senhaAtual, novaSenha) {
-    return Post('Usuario/AlterarSenha', { senhaAtual, novaSenha });
+async function Usuario_AlterarSenha(senhaAtual, novaSenha, endpointAtual) {
+    return Post('Usuario/AlterarSenha', { senhaAtual, novaSenha, endpointAtual });
 }
 
 async function Usuario_ConcluirPrimeiroAcesso(payload) {

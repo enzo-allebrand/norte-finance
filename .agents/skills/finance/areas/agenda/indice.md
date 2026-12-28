@@ -27,7 +27,8 @@ Envio: `LembreteWorker` → `LembreteService.EnviarPendentes` → `IPushSender` 
 - Sai **todos os dias** no horário escolhido (Brasília; padrão 20:00), mesmo com gastos já registrados. Exceção: dia
   marcado como "Não tive gastos".
 - No máximo um por dia: `UltimoEnvio` é gravado **antes** do envio. Uma falha pode perder o lembrete do dia, mas
-  nunca repeti-lo. Horário que já passou começa a valer no dia seguinte.
+  nunca repeti-lo. Horário que já passou começa a valer no dia seguinte;
+  trocar para um ainda à frente vale hoje, mesmo que o anterior já tenha saído.
 - O primeiro aparelho ativado liga o lembrete; ativar outro não religa quem desligou.
 - Até 10 aparelhos por usuário. `Endpoint` é único: outro usuário ativando no mesmo navegador assume a inscrição.
 - Resposta 404/410 do serviço de push → a inscrição é apagada.

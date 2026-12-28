@@ -9,6 +9,9 @@ public class AnalisarImportacaoRequestDTO
 
     [NaoLogar]
     public string? Conteudo { get; set; }
+
+    // Troca entradas por saídas: há banco que exporta com o sinal ao contrário.
+    public bool Inverter { get; set; }
 }
 
 public class ImportacaoAnaliseDTO
@@ -33,6 +36,9 @@ public class ImportacaoItemDTO
 
     // Última categoria usada com a mesma descrição.
     public int? CategoriaId { get; set; }
+
+    // Pagamento de fatura, no lugar da categoria: a outra ponta (a conta que pagou ou o cartão pago).
+    public int? TransferenciaContaId { get; set; }
 
     // Já existe no extrato um lançamento que parece ser o mesmo (texto para a tela).
     public string? Duplicado { get; set; }

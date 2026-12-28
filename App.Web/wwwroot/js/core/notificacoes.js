@@ -77,7 +77,7 @@ async function desinscreverAoSair() {
     } catch (e) { /* sem conexão: a inscrição já foi cancelada no navegador */ }
 }
 
-// O navegador pode trocar ou perder a inscrição (comum no iPhone). Uma vez por sessão, refaz sem perguntar nada.
+// O navegador pode trocar ou perder a inscrição (comum no iPhone), e a API a apaga na troca de senha. Uma vez por sessão, refaz sem perguntar nada.
 async function renovarInscricaoSePerdida() {
     const endpoint = lerArmazenado(CHAVE_PUSH);
     if (!endpoint || lerArmazenado(CHAVE_PUSH_CONFERIDO, 'sessionStorage') || !pushSuportado() || Notification.permission !== 'granted') {
@@ -87,11 +87,11 @@ async function renovarInscricaoSePerdida() {
 
     try {
         const inscricao = await inscricaoAtual();
-        if (inscricao && inscricao.endpoint === endpoint) {
-            return;
-        }
         const lembrete = await Lembrete_Obter();
-        if (lembrete.disponivel) {
+        const perdidaNoNavegador = !inscricao || inscricao.endpoint !== endpoint;
+        // A troca de senha apaga as inscrições na API. Só com o lembrete ligado: outra conta neste navegador não é inscrita sozinha.
+        const perdidaNaApi = lembrete.ativo && !lembrete.endpoints.includes(endpoint);
+        if (lembrete.disponivel && (perdidaNoNavegador || perdidaNaApi)) {
             await inscreverAparelho(lembrete.chavePublica);
         }
     } catch (e) {

@@ -14,4 +14,7 @@ public class Usuario
 
     // Vai no token; mudar (troca de senha) encerra as sessões abertas.
     public int VersaoSessao { get; set; }
+
+    // xmin: duas trocas de senha (ou um cadastro refeito durante a confirmação) não sobrescrevem uma à outra.
+    public uint Versao { get; set; }
 }

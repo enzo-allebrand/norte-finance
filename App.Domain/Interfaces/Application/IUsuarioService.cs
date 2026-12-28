@@ -9,11 +9,12 @@ public interface IUsuarioService
     Task Cadastrar(CadastrarUsuarioRequestDTO request, string? ip, CancellationToken cancellationToken);
     LoginResultadoDTO ConfirmarEmail(ConfirmarEmailRequestDTO request, string? ip);
 
-    // Sem cadastro com o e-mail: não faz nada (a resposta é a mesma).
-    Task SolicitarRecuperacao(string? email, string? ip, CancellationToken cancellationToken);
+    // Só enfileira (a resposta é a mesma com ou sem cadastro); o RecuperacaoSenhaWorker chama EnviarRecuperacao.
+    void SolicitarRecuperacao(string? email, string? ip);
+    Task EnviarRecuperacao(PedidoRecuperacao pedido, CancellationToken cancellationToken);
     void RedefinirSenha(RedefinirSenhaRequestDTO request, string? ip);
 
-    // Encerra as outras sessões; devolve o AuthData para o token novo desta.
+    // Encerra as outras sessões e notificações; devolve o AuthData para o token novo desta.
     AuthData AlterarSenha(AlterarSenhaRequestDTO request, AuthData auth, string? ip);
 
     // Dados do usuário do token. Usuário removido: NaoAutenticadoException.

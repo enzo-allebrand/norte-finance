@@ -37,6 +37,7 @@ public class AppDbContext : DbContext
             entity.Property(x => x.Nome).HasMaxLength(120).IsRequired();
             entity.Property(x => x.Email).HasMaxLength(180).IsRequired();
             entity.Property(x => x.SenhaHash).HasMaxLength(255).IsRequired();
+            entity.Property(x => x.Versao).IsRowVersion();
             entity.HasIndex(x => x.Email).IsUnique();
         });
 

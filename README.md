@@ -41,7 +41,7 @@ Produção: **https://financeiro.enzoallebrand.dev.br**
 | **Início** (`/`) | Saldo total, entradas e saídas (sem contar transferências), barra de proporção, saldo de cada conta, as 8 últimas movimentações e o que precisa de atenção (contas vencendo e limites perto do fim). Botão para ocultar os valores (fica salvo no navegador). |
 | **Extrato** (`/transacoes`) | Lista de lançamentos com busca, filtro por tipo (entradas/saídas), conta, categoria e período, chips dos filtros ativos e resumo do que está filtrado. Novo lançamento (com "Salvar e adicionar outro" e categoria sugerida pela descrição), edição e exclusão. Vai até hoje; "Futuros" mostra as próximas parcelas. Aceita `?contaId=`, `?categoriaId=` e `?novo=1`. |
 | **Agenda** (`/agenda`) | Calendário do mês com o total gasto em cada dia e os lançamentos do dia escolhido. Registra, edita e exclui gastos de qualquer dia, inclusive antigos; mostra os fixos já lançados e os **previstos**; "Não tive gastos" marca o dia sem criar lançamento. Aceita `?data=aaaa-mm-dd`. |
-| **Importar** (`/importar`) | Lê o extrato do banco em OFX ou CSV, sugere categorias, aponta os repetidos e só grava depois da conferência. O arquivo não fica guardado. |
+| **Importar** (`/importar`) | Lê o extrato do banco em OFX ou CSV, sugere categorias, aponta os repetidos, trata pagamento de fatura como transferência e só grava depois da conferência. O arquivo não fica guardado. |
 | **Painel** (`/painel`) | Gráficos: gasto acumulado comparado ao mês anterior, entradas e saídas por mês, gastos por categoria, maiores gastos e limites. **Gasto estimado** de cada mês (até 24 à frente): fixos, fatura que vence no mês e contas a pagar. Períodos de 1, 3, 6 e 12 meses. |
 | **Contas a pagar** (`/contas-a-pagar`) | Boletos e contas com vencimento, avulsos ou mensais. "Pagar" cria o lançamento e, nas mensais, a conta do mês seguinte. |
 | **Limites** (`/orcamento`) | Limite mensal de gastos por categoria, com aviso a partir de 80%. |
@@ -56,7 +56,7 @@ Produção: **https://financeiro.enzoallebrand.dev.br**
 
 Regras de negócio principais:
 
-- **Saldo da conta** = saldo inicial + receitas − despesas (transferências entram no saldo de cada conta).
+- **Saldo da conta** = saldo inicial + receitas − despesas até hoje (transferências entram no saldo de cada conta).
 - **Totais de entradas/saídas** da tela inicial **não** contam transferências (dinheiro só mudou de conta).
 - A **categoria precisa aceitar o tipo do lançamento**: "Receita" só em receitas, "Despesa" só em despesas,
   "Ambos" em qualquer um.
@@ -242,7 +242,7 @@ Em desenvolvimento o documento OpenAPI fica em `/openapi/v1.json`.
 - **Mantenha-me conectado:** o token ganha o claim `sessao_expira` com um teto fixo (`Jwt:ManterConectadoHoras`,
   padrão 7 dias); as renovações nunca passam dele e o cookie fica persistente até essa data.
 - A cada requisição o middleware confere se o usuário do token ainda existe no banco.
-- **Código por e-mail** (cadastro e recuperação): 6 dígitos, 15 minutos, 5 tentativas, 10 envios por 24 h. Configuração
+- **Código por e-mail** (cadastro e recuperação): 6 dígitos, 15 minutos, 5 tentativas, 10 envios por 24 h; na recuperação, também 5 pedidos e 10 tentativas por rede e e-mail em 24 h. Configuração
   `Email` (`Usuario`, `Senha`; padrão Gmail com senha de app). Sem ela, em Development o código aparece no console da
   API; em produção o cadastro é recusado com aviso.
 - **Trocar a senha derruba as outras sessões** (claim `versao_sessao` conferido com o banco).
@@ -274,7 +274,7 @@ Em desenvolvimento o documento OpenAPI fica em `/openapi/v1.json`.
 - `RegraNegocioException` → HTTP 400, `status: "aviso"`, mensagem original (alerta amarelo na tela).
 - Sessão inválida → 401 (o front volta para o login). Sem permissão → 403 `acesso_negado`.
 - Índice único violado em corrida (ex.: dois cadastros com o mesmo e-mail) → 409 com mensagem amigável.
-- Registro alterado/excluído por outra operação no meio da requisição (versão `xmin` do lançamento fixo, linha já
+- Registro alterado/excluído por outra operação no meio da requisição (versão `xmin` de lançamento fixo, conta a pagar, usuário etc., linha já
   removida, FK para algo excluído agora há pouco) → 409 pedindo para atualizar a página.
 - **Qualquer outro erro** → 500 com mensagem genérica e um **código** (ex.: `FFC8ST9C`) gravado no `LogErro`
   com rota, parâmetros (senha/token mascarados) e stack trace. O front mostra "(Código: …)".

@@ -3,6 +3,7 @@ let categorias = [];
 let filtroTipo = 'ALL';
 let categoriaEditandoId = null;
 let tipoFormulario = 'A';
+const sequenciaCategorias = criarSequenciaBuscas();
 
 $(function () {
     $('#btnNova').on('click', () => abrirFormulario(null));
@@ -35,13 +36,19 @@ $(function () {
     carregarCategorias();
 });
 
+// Duas gravações seguidas: a lista mais antiga não pode chegar por último.
 async function carregarCategorias(silencioso) {
     if (!silencioso) {
         $('#carregando').oculto(false);
     }
 
+    const busca = sequenciaCategorias.proxima();
     try {
-        categorias = await Categoria_Listar();
+        const lista = await Categoria_Listar();
+        if (!sequenciaCategorias.ehUltima(busca)) {
+            return;
+        }
+        categorias = lista;
         renderizar();
     } catch (erro) {
         mostrarErroApi('#alertas', erro, 'Erro ao carregar categorias.');

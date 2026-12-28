@@ -150,4 +150,17 @@ public class EstimativaServiceTests
     [InlineData("2028-04")]
     public void Obter_MesInvalidoOuDistante_LancaRegraNegocio(string mes)
         => Assert.Throws<RegraNegocioException>(() => _service.Obter(mes, MockHelper.Auth(), Hoje));
+
+    [Fact]
+    public void Obter_VencidasNaoPagas_EntramSoNoMesAtual()
+    {
+        Conta(500m, new DateOnly(2026, 2, 10));
+        Conta(90m, new DateOnly(2026, 1, 20), mensal: true);
+        Conta(70m, new DateOnly(2026, 2, 5), transacao: 9);
+
+        var marco = _service.Obter("2026-03", MockHelper.Auth(), Hoje);
+
+        Assert.Equal(500m + 3 * 90m, marco.TotalContasPagar);
+        Assert.Equal(90m, _service.Obter("2026-04", MockHelper.Auth(), Hoje).TotalContasPagar);
+    }
 }

@@ -1,6 +1,7 @@
 // Limites mensais por categoria, com o gasto do mês atual.
 let limites = [];
 let categoriasLimite = [];
+const sequenciaLimites = criarSequenciaBuscas();
 
 $(function () {
     $('#btnNovo').on('click', () => abrirFormulario(null));
@@ -18,9 +19,16 @@ $(function () {
     carregar();
 });
 
+// Duas gravações seguidas: a lista mais antiga não pode chegar por último.
 async function carregar() {
+    const busca = sequenciaLimites.proxima();
     try {
-        [limites, categoriasLimite] = await Promise.all([Orcamento_Listar(), Categoria_Listar()]);
+        const dados = await Promise.all([Orcamento_Listar(), Categoria_Listar()]);
+        if (!sequenciaLimites.ehUltima(busca)) {
+            return;
+        }
+        [limites, categoriasLimite] = dados;
+        $('#btnNovo').prop('disabled', false);
         $('#semLimites').oculto(limites.length > 0);
         $('#listaLimites').html(limites.map(htmlLimite).join(''));
         $('#cartaoLimites').oculto(false);

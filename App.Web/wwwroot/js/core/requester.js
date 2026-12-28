@@ -48,13 +48,14 @@ function _Requisicao(configuracao, url) {
             dataType: 'json',
             headers: token ? { 'Authorization': 'Bearer ' + token } : {},
             success: function (response) {
-                if (response && response.token) {
+                // Resposta atrasada não renova uma sessão que já mudou (saída, outro login ou troca de senha).
+                if (response && response.token && (ObterToken() === token || _TrocaSessao(url))) {
                     SalvarToken(response.token);
                 }
                 resolve(response);
             },
             error: function (response) {
-                _OnError(response, reject, url);
+                _OnError(response, reject, url, token);
             }
         });
     });
@@ -156,14 +157,21 @@ function _EhRotaDeAcesso(url) {
     return /^(Login\/|Usuario\/(Cadastrar|ConfirmarEmail|SolicitarRecuperacao|RedefinirSenha))/.test(url || '');
 }
 
+// O token destas respostas é de uma sessão nova: vale sempre.
+function _TrocaSessao(url) {
+    return _EhRotaDeAcesso(url) || url === 'Usuario/AlterarSenha';
+}
+
 // Evita empilhar vários redirecionamentos quando várias requisições falham juntas.
 let _saindoDaSessao = false;
 
-function _OnError(response, reject, url) {
+function _OnError(response, reject, url, tokenEnviado) {
     const payload = _LerPayloadErro(response);
 
     // Sessão expirada/inválida: a promise fica pendente (a tela não mostra erro por cima do redirecionamento).
-    if (response.status === 401 && !_EhRotaDeAcesso(url)) {
+    // Se o token já foi trocado enquanto o pedido estava a caminho, a sessão atual continua valendo.
+    const tokenAtual = ObterToken();
+    if (response.status === 401 && !_EhRotaDeAcesso(url) && (!tokenAtual || tokenAtual === tokenEnviado)) {
         if (!_saindoDaSessao) {
             _saindoDaSessao = true;
             LimparSessao();

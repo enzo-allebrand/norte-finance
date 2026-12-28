@@ -16,7 +16,7 @@ O cadastro do cartão fica em `/contas` (`Conta` com `Tipo = Cartao`, `Limite`, 
 - **Fatura não é gravada:** `FaturaService` calcula pelos lançamentos. Compra no dia do fechamento já vai para a próxima.
   Pagamentos quitam da fatura mais antiga para a mais nova.
 - **Parcelas** (só despesa no cartão, até 48): uma `Transacao` por mês com o mesmo `ParcelamentoId`; os centavos que
-  sobram ficam na primeira. Todas ocupam o limite na hora. Excluir uma exclui a compra inteira.
+  sobram ficam na primeira. Uma por fatura, sempre: em mês curto a data é ajustada (`DataDaParcela`). Todas ocupam o limite na hora. Excluir uma exclui a compra inteira.
 - Parcela futura não conta como gasto até a data dela, exceto no limite da categoria, que olha o mês inteiro.
 
 ## Contas a pagar — regras
@@ -26,7 +26,7 @@ O cadastro do cartão fica em `/contas` (`Conta` com `Tipo = Cartao`, `Limite`, 
 - Mensal: ao pagar, cria a do mês seguinte uma vez só (`ProximaGerada`). `DiaVencimento` guarda o dia original: 31 vira
   28 em fevereiro e volta a 31 em março.
 - Pendente aparece no início ("Precisa de atenção"), na agenda (como previsto) e no lembrete, da véspera em diante.
-- Categoria usada em conta a pagar não pode ser excluída.
+- Categoria usada em conta a pagar não pode ser excluída. Com limite ou conta a pagar, não pode virar só "Receita".
 
 ## Limites — regras
 

@@ -72,6 +72,7 @@ public class Startup
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database");
         services.AddHostedService<LancamentoFixoWorker>();
         services.AddHostedService<LembreteWorker>();
+        services.AddHostedService<RecuperacaoSenhaWorker>();
 
         Persistence.DependencyInjectionConfig.Inject(services);
         Application.DependencyInjectionConfig.Inject(services);

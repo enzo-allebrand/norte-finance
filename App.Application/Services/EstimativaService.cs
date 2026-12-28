@@ -59,7 +59,7 @@ public class EstimativaService : IEstimativaService
 
         var itensFixos = Fixos(inicio, fixos, idsCartoes, auth);
         var itensFaturas = cartoes.Select(x => Fatura(x, inicio, fixos, auth)).OfType<EstimativaItemDTO>().ToList();
-        var itensContas = ContasPagar(inicio, idsCartoes, auth);
+        var itensContas = ContasPagar(inicio, inicio == mesAtual, idsCartoes, auth);
 
         return new EstimativaDTO
         {
@@ -116,13 +116,15 @@ public class EstimativaService : IEstimativaService
             : null;
     }
 
-    // As cadastradas (paga entra pelo valor pago) e, nas mensais, a repetição dos próximos meses ainda não criada.
-    private List<EstimativaItemDTO> ContasPagar(DateOnly inicio, List<int> idsCartoes, AuthData auth)
+    // As cadastradas (paga entra pelo valor pago) e, nas mensais, a repetição dos próximos meses ainda não criada. No mês
+    // atual entram também as vencidas em meses anteriores que ainda não foram pagas.
+    private List<EstimativaItemDTO> ContasPagar(DateOnly inicio, bool incluirVencidas, List<int> idsCartoes, AuthData auth)
     {
         var fim = inicio.AddMonths(1).AddDays(-1);
         var contas = _contaPagarRepository
             .Query(x => x.UsuarioId == auth.IdUsuario
-                        && ((x.Vencimento >= inicio && x.Vencimento <= fim) || (x.Mensal && !x.ProximaGerada && x.Vencimento < inicio)))
+                        && ((x.Vencimento >= inicio && x.Vencimento <= fim) || (x.Mensal && !x.ProximaGerada && x.Vencimento < inicio)
+                            || (incluirVencidas && x.TransacaoId == null && x.Vencimento < inicio)))
             .ToList();
         var idsPagamentos = contas.Where(x => x.TransacaoId != null).Select(x => x.TransacaoId!.Value).ToList();
         var pagamentos = _transacaoRepository
@@ -135,7 +137,20 @@ public class EstimativaService : IEstimativaService
             var pagamento = conta.TransacaoId is { } id ? pagamentos.GetValueOrDefault(id) : null;
             if (conta.Vencimento < inicio)
             {
-                itens.Add(Item("conta", conta.Descricao, FaturaService.NoDia(inicio, conta.DiaVencimento), conta.Valor));
+                if (incluirVencidas)
+                {
+                    itens.Add(Item("conta", conta.Descricao, conta.Vencimento, conta.Valor));
+                }
+
+                // Mensal atrasada: os meses entre o vencimento e o atual também estão em aberto.
+                if (conta is { Mensal: true, ProximaGerada: false })
+                {
+                    var primeiro = incluirVencidas ? new DateOnly(conta.Vencimento.Year, conta.Vencimento.Month, 1).AddMonths(1) : inicio;
+                    for (var mes = primeiro; mes <= inicio; mes = mes.AddMonths(1))
+                    {
+                        itens.Add(Item("conta", conta.Descricao, FaturaService.NoDia(mes, conta.DiaVencimento), conta.Valor));
+                    }
+                }
             }
             else if (pagamento is null || !idsCartoes.Contains(pagamento.ContaId))
             {

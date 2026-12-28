@@ -1,3 +1,5 @@
+using App.Common;
+
 namespace App.Domain.DTO;
 
 public class LembreteDTO
@@ -23,8 +25,13 @@ public class LembreteRequestDTO
 // Inscrição devolvida pelo navegador (PushSubscription).
 public class InscricaoPushRequestDTO
 {
+    [NaoLogar]
     public string? Endpoint { get; set; }
+
+    [NaoLogar]
     public string? P256dh { get; set; }
+
+    [NaoLogar]
     public string? Auth { get; set; }
 }
 

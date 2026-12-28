@@ -9,6 +9,8 @@ const estado = {
     transacoes: [],
     // Do filtro inteiro, não só do que já foi carregado.
     totais: { quantidade: 0, totalReceitas: 0, totalDespesas: 0 },
+    buscando: false,
+    carregandoMais: false,
     filtro: { contaId: '', categoriaId: '', tipo: '', dataInicio: '', dataFim: '', busca: '', futuros: false }
 };
 
@@ -69,6 +71,7 @@ async function carregarBaseETransacoes(abrirFormulario) {
         estado.contas = contas;
         estado.categorias = categorias;
         preencherSelectsFiltro();
+        $('#btnNovo, #btnRegistrarVazio').prop('disabled', false);
         await buscarTransacoes();
 
         if (abrirFormulario) {
@@ -101,6 +104,9 @@ async function buscarTransacoes(silencioso) {
     }
 
     const busca = sequenciaBuscas.proxima();
+    // "Carregar mais" no meio de uma busca somaria a página nova à lista antiga.
+    estado.buscando = true;
+    atualizarBotaoMais();
     try {
         // Atualização silenciosa: traz de volta tudo que já estava na tela.
         const tamanho = silencioso
@@ -120,27 +126,46 @@ async function buscarTransacoes(silencioso) {
     } finally {
         if (sequenciaBuscas.ehUltima(busca)) {
             $('#carregando').oculto(true);
+            estado.buscando = false;
+            atualizarBotaoMais();
         }
     }
 }
 
+function atualizarBotaoMais() {
+    $('#btnCarregarMais').prop('disabled', estado.buscando || estado.carregandoMais);
+}
+
 async function carregarMais() {
+    if (estado.buscando || estado.carregandoMais) {
+        return;
+    }
+    estado.carregandoMais = true;
     const busca = sequenciaBuscas.proxima();
     const $botao = $('#btnCarregarMais');
     definirBotaoCarregando($botao, true, 'Carregando...');
     try {
         const pagina = await Transacao_Listar(filtroParaApi(), Math.floor(estado.transacoes.length / TAMANHO_PAGINA) + 1, TAMANHO_PAGINA);
         if (sequenciaBuscas.ehUltima(busca)) {
+            // Lançamento excluído em outra tela puxa as páginas para trás e pularia itens: busca tudo de novo.
+            if (pagina.quantidade < estado.totais.quantidade) {
+                await buscarTransacoes(true);
+                return;
+            }
             // Lançamento criado em outra tela desloca as páginas: não repete o que já está aqui.
             const conhecidos = new Set(estado.transacoes.map(t => t.id));
             estado.transacoes = estado.transacoes.concat(pagina.itens.filter(t => !conhecidos.has(t.id)));
             estado.totais = pagina;
+            renderizarLista();
         }
     } catch (erro) {
-        mostrarErroApi('#alertas', erro, 'Erro ao carregar mais lançamentos.');
+        if (sequenciaBuscas.ehUltima(busca)) {
+            mostrarErroApi('#alertas', erro, 'Erro ao carregar mais lançamentos.');
+        }
     } finally {
         definirBotaoCarregando($botao, false);
-        renderizarLista();
+        estado.carregandoMais = false;
+        atualizarBotaoMais();
     }
 }
 

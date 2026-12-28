@@ -1,5 +1,6 @@
 // Contas a pagar: pendentes, pagas recentes, cadastro e pagamento (que vira lançamento no extrato).
 const estadoContas = { itens: [], contas: [], categorias: [], editandoId: null, pagandoId: null };
+const sequenciaContasPagar = criarSequenciaBuscas();
 
 $(function () {
     $('#btnNova').on('click', () => abrirFormulario(null));
@@ -28,10 +29,16 @@ $(function () {
     carregar();
 });
 
+// Duas gravações seguidas: a lista mais antiga não pode chegar por último.
 async function carregar() {
+    const busca = sequenciaContasPagar.proxima();
     try {
-        [estadoContas.itens, estadoContas.contas, estadoContas.categorias] =
-            await Promise.all([ContaPagar_Listar(), Conta_Listar(), Categoria_Listar()]);
+        const [itens, contas, categorias] = await Promise.all([ContaPagar_Listar(), Conta_Listar(), Categoria_Listar()]);
+        if (!sequenciaContasPagar.ehUltima(busca)) {
+            return;
+        }
+        Object.assign(estadoContas, { itens, contas, categorias });
+        $('#btnNova').prop('disabled', false);
         renderizar();
     } catch (erro) {
         mostrarErroApi('#alertas', erro, 'Erro ao carregar as contas a pagar.');

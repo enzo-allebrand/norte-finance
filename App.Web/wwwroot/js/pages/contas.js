@@ -2,6 +2,7 @@
 let contas = [];
 let contaEditandoId = null;
 let cadastrandoCartao = false;
+const sequenciaContas = criarSequenciaBuscas();
 
 $(function () {
     $('#btnNova, #btnPrimeiraConta').on('click', () => abrirFormulario(null));
@@ -24,13 +25,19 @@ $(function () {
     carregarContas();
 });
 
+// Duas gravações seguidas: a lista mais antiga não pode chegar por último.
 async function carregarContas(silencioso) {
     if (!silencioso) {
         $('#carregando').oculto(false);
     }
 
+    const busca = sequenciaContas.proxima();
     try {
-        contas = await Conta_Listar();
+        const lista = await Conta_Listar();
+        if (!sequenciaContas.ehUltima(busca)) {
+            return;
+        }
+        contas = lista;
         renderizar();
     } catch (erro) {
         mostrarErroApi('#alertas', erro, 'Erro ao carregar contas.');

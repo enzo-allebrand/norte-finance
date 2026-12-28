@@ -19,6 +19,8 @@ public class UsuarioServiceTests
     private readonly RepositorioFake<CodigoVerificacao> _codigos = new();
     private readonly EmailFake _email = new();
     private readonly Cenario _cenario = new();
+    private readonly RepositorioFake<InscricaoPush> _inscricoes = new();
+    private readonly FilaRecuperacaoSenha _fila = new();
     private readonly UsuarioService _service;
 
     public UsuarioServiceTests()
@@ -28,7 +30,8 @@ public class UsuarioServiceTests
         var transacoes = new TransacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, uow, log);
         _service = new UsuarioService(_usuarios, _cenario.Contas, new CodigoVerificacaoService(_codigos, _email),
             new ContaService(_cenario.Contas, _cenario.Transacoes, _cenario.Fixos, transacoes, log),
-            new CategoriaService(_cenario.Categorias, _cenario.Transacoes, _cenario.Fixos, _cenario.ContasPagar, log), uow, log);
+            new CategoriaService(_cenario.Categorias, _cenario.Transacoes, _cenario.Fixos, _cenario.ContasPagar, new RepositorioFake<Orcamento>(), log),
+            _inscricoes, _fila, new LimiteSolicitante(), uow, log);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -111,7 +114,7 @@ public class UsuarioServiceTests
     public async Task RedefinirSenha_CodigoCerto_TrocaSenhaEEncerraSessoes()
     {
         var usuario = await CadastrarEConfirmar();
-        await _service.SolicitarRecuperacao("ENZO@email.com", null, Token);
+        await Recuperar("ENZO@email.com");
 
         _service.RedefinirSenha(new RedefinirSenhaRequestDTO { Email = "enzo@email.com", Codigo = _email.UltimoCodigo, NovaSenha = "nova-senha" }, null);
 
@@ -131,7 +134,7 @@ public class UsuarioServiceTests
     [Fact]
     public async Task SolicitarRecuperacao_EmailSemCadastro_NaoEnviaNemAvisa()
     {
-        await _service.SolicitarRecuperacao("ninguem@email.com", null, Token);
+        await Recuperar("ninguem@email.com");
 
         Assert.Empty(_email.Enviados);
     }
@@ -183,5 +186,65 @@ public class UsuarioServiceTests
         Assert.False(_service.ObterAutenticado(auth).PrimeiroAcesso);
         Assert.Single(_cenario.Contas.Dados, x => x.UsuarioId == usuario.Id);
         Assert.Equal(2, _cenario.Categorias.Dados.Count(x => x.UsuarioId == usuario.Id));
+    }
+
+    // Pedido + o que o RecuperacaoSenhaWorker faz.
+    private async Task Recuperar(string email, string? ip = null)
+    {
+        _service.SolicitarRecuperacao(email, ip);
+        await foreach (var pedido in _fila.Ler(Token))
+        {
+            await _service.EnviarRecuperacao(pedido, Token);
+            return;
+        }
+    }
+
+    [Fact]
+    public async Task SolicitarRecuperacao_LimitePorRede_NaoGastaODoDonoNemRevelaCadastro()
+    {
+        await CadastrarEConfirmar();
+        foreach (var email in new[] { "enzo@email.com", "ninguem@email.com" })
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                await Recuperar(email, $"2001:db8:0:1::{i + 1}");
+            }
+
+            Assert.Throws<RegraNegocioException>(() => _service.SolicitarRecuperacao(email, "2001:db8:0:1::99"));
+            await Recuperar(email, "203.0.113.7");
+        }
+    }
+
+    [Fact]
+    public async Task RedefinirSenha_MuitasTentativasDeUmaRede_NaoBloqueiaADoDono()
+    {
+        await CadastrarEConfirmar();
+        for (var i = 0; i < 12; i++)
+        {
+            Assert.Throws<RegraNegocioException>(() => Redefinir("xxxxxx", "198.51.100.1"));
+        }
+
+        await Recuperar("enzo@email.com", "203.0.113.7");
+        Assert.Contains("Muitas tentativas", Assert.Throws<RegraNegocioException>(() => Redefinir(_email.UltimoCodigo, "198.51.100.1")).Message);
+        Redefinir(_email.UltimoCodigo, "203.0.113.7");
+    }
+
+    private void Redefinir(string codigo, string ip)
+        => _service.RedefinirSenha(new RedefinirSenhaRequestDTO { Email = "enzo@email.com", Codigo = codigo, NovaSenha = "nova-senha" }, ip);
+
+    [Fact]
+    public async Task TrocaDeSenha_CancelaNotificacoesDosOutrosAparelhos()
+    {
+        var usuario = await CadastrarEConfirmar();
+        _inscricoes.Dados.Add(new InscricaoPush { Id = 1, UsuarioId = usuario.Id, Endpoint = "este" });
+        _inscricoes.Dados.Add(new InscricaoPush { Id = 2, UsuarioId = usuario.Id, Endpoint = "outro" });
+        _inscricoes.Dados.Add(new InscricaoPush { Id = 3, UsuarioId = usuario.Id + 1, Endpoint = "alheio" });
+
+        _service.AlterarSenha(new AlterarSenhaRequestDTO { SenhaAtual = Senha, NovaSenha = "nova-senha", EndpointAtual = "este" }, MockHelper.Auth(usuario.Id), null);
+        Assert.Equal(["este", "alheio"], _inscricoes.Dados.Select(x => x.Endpoint));
+
+        await Recuperar("enzo@email.com");
+        Redefinir(_email.UltimoCodigo, "203.0.113.7");
+        Assert.Equal(["alheio"], _inscricoes.Dados.Select(x => x.Endpoint));
     }
 }

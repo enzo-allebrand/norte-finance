@@ -214,4 +214,15 @@ public class LembreteServiceTests
     [Fact]
     public async Task EnviarTeste_SemAparelho_Avisa()
         => await Assert.ThrowsAsync<RegraNegocioException>(() => _service.EnviarTeste(MockHelper.Auth(), Token));
+
+    [Fact]
+    public void Salvar_NovoHorarioAindaHoje_ValeHoje()
+    {
+        var hoje = DateOnly.FromDateTime(DateTime.Now);
+        _configuracoes.Dados.Add(new LembreteConfiguracao { Id = 1, UsuarioId = Cenario.Usuario, Ativo = true, Horario = new TimeOnly(0, 0), UltimoEnvio = hoje });
+
+        _service.Salvar(new LembreteRequestDTO { Ativo = true, Horario = "23:59" }, MockHelper.Auth(), null);
+
+        Assert.Null(Assert.Single(_configuracoes.Dados).UltimoEnvio);
+    }
 }

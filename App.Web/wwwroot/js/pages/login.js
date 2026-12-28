@@ -147,6 +147,7 @@ function lerCodigo() {
 function irParaDestino() {
     const destino = lerArmazenado('norte_destino', 'sessionStorage');
     gravarArmazenado('norte_destino', null, 'sessionStorage');
+    gravarArmazenado(CHAVE_PUSH_CONFERIDO, null, 'sessionStorage');
     window.location.replace(/^\/agenda(\?|$)/.test(destino || '') ? destino : '/');
 }
 

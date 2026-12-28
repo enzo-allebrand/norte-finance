@@ -164,8 +164,8 @@ function aplicarSugestao() {
         return;
     }
 
-    const iguais = formLancamento.sugestoes.filter(s => s.descricao.toLowerCase() === texto);
-    const sugestao = iguais.find(s => s.tipo === formLancamento.tipo) || iguais[0];
+    // Só do tipo escolhido: a descrição nunca troca Receita por Despesa.
+    const sugestao = formLancamento.sugestoes.find(s => s.tipo === formLancamento.tipo && s.descricao.toLowerCase() === texto);
     if (!sugestao) {
         return;
     }

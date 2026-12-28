@@ -180,4 +180,45 @@ public class FaturaServiceTests
         Assert.Throws<RegraNegocioException>(() => _transacoes.Transferir(
             new TransferenciaRequestDTO { ContaOrigemId = 12, ContaDestinoId = 10, Valor = 10m, Descricao = "x" }, MockHelper.Auth(), null));
     }
+
+    [Theory]
+    [InlineData(30, "2026-01-29")]
+    [InlineData(30, "2026-02-28")]
+    [InlineData(30, "2026-01-30")]
+    [InlineData(31, "2026-01-31")]
+    [InlineData(29, "2027-02-28")]
+    [InlineData(10, "2026-01-10")]
+    public void Parcelas_CaemUmaEmCadaFatura(int fechamento, string compra)
+    {
+        _cartao.DiaFechamento = fechamento;
+        _transacoes.Incluir(new TransacaoRequestDTO
+        {
+            Descricao = "TV",
+            Valor = 1400m,
+            Tipo = "D",
+            ContaId = 12,
+            CategoriaId = 31,
+            Parcelas = 14,
+            DataTransacao = DateTime.Parse(compra + "T10:00:00")
+        }, MockHelper.Auth(), null);
+
+        var faturas = _cenario.Transacoes.Dados.OrderBy(x => x.Parcela)
+            .Select(x => FaturaService.MesDaFatura(DateOnly.FromDateTime(x.DataTransacao), fechamento)).ToList();
+        Assert.Equal(Enumerable.Range(0, 14).Select(faturas[0].AddMonths), faturas);
+        Assert.Equal(DateTime.Parse(compra + "T10:00:00"), _cenario.Transacoes.Dados.Min(x => x.DataTransacao));
+    }
+
+    [Fact]
+    public void Saldo_ContaIgnoraFuturoECartaoNao()
+    {
+        var agregados = new[]
+        {
+            new SaldoAgregadoDTO(10, TipoTransacao.Receita, false, 3000m, true),
+            new SaldoAgregadoDTO(10, TipoTransacao.Despesa, false, 40m, false),
+            new SaldoAgregadoDTO(12, TipoTransacao.Despesa, false, 200m, true)
+        };
+
+        Assert.Equal(60m, ContaService.MontarSaldo(_cenario.Corrente, agregados).SaldoAtual);
+        Assert.Equal(800m, ContaService.MontarSaldo(_cartao, agregados).LimiteDisponivel);
+    }
 }

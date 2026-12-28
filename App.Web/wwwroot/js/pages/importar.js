@@ -5,6 +5,9 @@ const importacao = {
     contas: [],
     categorias: [],
     contaId: null,
+    conteudo: '',
+    invertido: false,
+    ocupado: false,
     // Itens da API + marcado (importar ou não).
     itens: []
 };
@@ -25,7 +28,7 @@ $(function () {
         atualizarSelecao();
     });
     $('#listaItens').on('change', '[data-categoria]', function () {
-        escolherCategoria(Number($(this).data('categoria')), numeroOuNulo(this.value));
+        escolherCategoria(Number($(this).data('categoria')), this.value);
     });
     $('#listaItens').on('change', '[data-descricao]', function () {
         importacao.itens[Number($(this).data('descricao'))].descricao = this.value.trim();
@@ -72,18 +75,33 @@ async function analisar() {
     limparAlertas('#alertas');
     $('#revisao').oculto(true);
     const $botao = $('#btnAnalisar');
+    bloquearImportacao(true);
     definirBotaoCarregando($botao, true, 'Lendo...');
     try {
         importacao.contaId = numeroOuNulo($('#contaId').val());
-        const analise = await Importacao_Analisar(importacao.contaId, await lerArquivo(arquivo));
-        importacao.itens = analise.itens.map(item => ({ ...item, marcado: !item.duplicado }));
+        importacao.conteudo = await lerArquivo(arquivo);
+        importacao.invertido = false;
+        await buscarItens();
         renderizar();
         $('#revisao').oculto(false);
     } catch (erro) {
         mostrarErroApi('#alertas', erro, 'Não foi possível ler o arquivo.');
     } finally {
         definirBotaoCarregando($botao, false);
+        bloquearImportacao(false);
+        atualizarSelecao();
     }
+}
+
+// Uma operação por vez: outro arquivo ou a inversão no meio da importação trocaria a conta ou os itens.
+function bloquearImportacao(bloquear) {
+    importacao.ocupado = bloquear;
+    $('#btnAnalisar, #btnInverter, #btnImportar').prop('disabled', bloquear);
+}
+
+async function buscarItens() {
+    const analise = await Importacao_Analisar(importacao.contaId, importacao.conteudo, importacao.invertido);
+    importacao.itens = analise.itens.map(item => ({ ...item, marcado: !item.duplicado }));
 }
 
 /* ===== Conferência ===== */
@@ -93,14 +111,30 @@ function renderizar() {
     const opcoes = {};
     ['R', 'D'].forEach(tipo => {
         opcoes[tipo] = '<option value="">Escolha a categoria</option>'
+            + htmlOpcoesFatura(tipo)
             + htmlOpcoes(importacao.categorias.filter(c => c.tipo === 'A' || c.tipo === tipo));
     });
 
     $('#listaItens').html(itens.map((item, i) => htmlItem(item, i, opcoes[item.tipo])).join(''));
-    itens.forEach((item, i) => $(`#listaItens [data-categoria="${i}"]`).val(item.categoriaId ? String(item.categoriaId) : ''));
+    itens.forEach((item, i) => $(`#listaItens [data-categoria="${i}"]`).val(valorEscolhido(item)));
     $('#resumoRevisao').text(`${itens.length} ${itens.length === 1 ? 'movimentação' : 'movimentações'} no arquivo`);
     $('#avisoDuplicados').oculto(!itens.some(item => item.duplicado));
     atualizarSelecao();
+}
+
+// Pagamento de fatura não é gasto nem receita: vira transferência entre a conta e o cartão ("t" + id da outra ponta).
+function htmlOpcoesFatura(tipo) {
+    const daImportacao = importacao.contas.find(c => c.id === importacao.contaId);
+    if (!daImportacao || tipo !== (daImportacao.cartao ? 'R' : 'D')) {
+        return '';
+    }
+    return importacao.contas.filter(c => c.cartao !== daImportacao.cartao)
+        .map(c => `<option value="t${c.id}">${escaparHTML(daImportacao.cartao ? `Fatura paga com ${c.descricao}` : `Fatura do cartão ${c.descricao}`)}</option>`)
+        .join('');
+}
+
+function valorEscolhido(item) {
+    return item.transferenciaContaId ? `t${item.transferenciaContaId}` : String(item.categoriaId || '');
 }
 
 function htmlItem(item, i, opcoes) {
@@ -118,48 +152,63 @@ function htmlItem(item, i, opcoes) {
 }
 
 // A mesma categoria vale para as outras linhas iguais que ainda estão sem.
-function escolherCategoria(indice, categoriaId) {
+function escolherCategoria(indice, valor) {
     const escolhido = importacao.itens[indice];
-    escolhido.categoriaId = categoriaId;
+    const escolha = valor.startsWith('t')
+        ? { categoriaId: null, transferenciaContaId: Number(valor.slice(1)) }
+        : { categoriaId: numeroOuNulo(valor), transferenciaContaId: null };
+    Object.assign(escolhido, escolha);
     importacao.itens.forEach((item, i) => {
-        if (!item.categoriaId && item.tipo === escolhido.tipo && item.descricao.toLowerCase() === escolhido.descricao.toLowerCase()) {
-            item.categoriaId = categoriaId;
-            $(`#listaItens [data-categoria="${i}"]`).val(categoriaId ? String(categoriaId) : '');
+        if (!valorEscolhido(item) && item.tipo === escolhido.tipo && item.descricao.toLowerCase() === escolhido.descricao.toLowerCase()) {
+            Object.assign(item, escolha);
+            $(`#listaItens [data-categoria="${i}"]`).val(valor);
         }
     });
     atualizarSelecao();
 }
 
-// Alguns bancos exportam com o sinal trocado.
-function inverterTipos() {
-    importacao.itens.forEach(item => {
-        item.tipo = item.tipo === 'R' ? 'D' : 'R';
-        const categoria = importacao.categorias.find(c => c.id === item.categoriaId);
-        if (categoria && categoria.tipo !== 'A' && categoria.tipo !== item.tipo) {
-            item.categoriaId = null;
-        }
-    });
-    renderizar();
+// Alguns bancos exportam com o sinal trocado. A API analisa de novo: os repetidos e as categorias dependem do tipo.
+async function inverterTipos() {
+    const $botao = $('#btnInverter');
+    const descricoes = importacao.itens.map(item => item.descricao);
+    limparAlertas('#alertas');
+    bloquearImportacao(true);
+    definirBotaoCarregando($botao, true, 'Invertendo...');
+    importacao.invertido = !importacao.invertido;
+    try {
+        await buscarItens();
+        importacao.itens.forEach((item, i) => { item.descricao = descricoes[i]; });
+    } catch (erro) {
+        importacao.invertido = !importacao.invertido;
+        mostrarErroApi('#alertas', erro, 'Não foi possível inverter.');
+    } finally {
+        definirBotaoCarregando($botao, false);
+        bloquearImportacao(false);
+        renderizar();
+    }
 }
 
 function atualizarSelecao() {
     const marcados = importacao.itens.filter(item => item.marcado);
-    const semCategoria = marcados.filter(item => !item.categoriaId).length;
+    const semCategoria = marcados.filter(item => !valorEscolhido(item)).length;
     $('#marcarTodos').prop('checked', marcados.length > 0 && marcados.length === importacao.itens.length);
     $('#resumoSelecao').text(semCategoria > 0
         ? `${marcados.length} para importar, ${semCategoria} sem categoria`
         : `${marcados.length} para importar`);
-    $('#btnImportar').prop('disabled', marcados.length === 0 || semCategoria > 0);
+    $('#btnImportar').prop('disabled', importacao.ocupado || marcados.length === 0 || semCategoria > 0);
 }
 
 async function importar() {
     const itens = importacao.itens.filter(item => item.marcado)
-        .map(({ data, descricao, valor, tipo, identificador, categoriaId }) => ({ data, descricao, valor, tipo, identificador, categoriaId }));
+        .map(({ data, descricao, valor, tipo, identificador, categoriaId, transferenciaContaId }) =>
+            ({ data, descricao, valor, tipo, identificador, categoriaId, transferenciaContaId }));
     const $botao = $('#btnImportar');
+    bloquearImportacao(true);
     definirBotaoCarregando($botao, true, 'Importando...');
     try {
         const retorno = await Importacao_Confirmar(importacao.contaId, itens);
         importacao.itens = [];
+        importacao.conteudo = '';
         $('#revisao').oculto(true);
         $('#arquivo').val('');
         mostrarAlerta('#alertas', 'success', retorno.message, {
@@ -170,6 +219,8 @@ async function importar() {
         mostrarErroApi('#alertas', erro, 'Não foi possível importar.');
     } finally {
         definirBotaoCarregando($botao, false);
+        bloquearImportacao(false);
+        atualizarSelecao();
         window.scrollTo({ top: 0 });
     }
 }

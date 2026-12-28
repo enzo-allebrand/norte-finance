@@ -32,7 +32,7 @@ async function alterarSenha() {
     limparAlertas('#alertas');
     definirBotaoCarregando($botao, true, 'Salvando...');
     try {
-        const retorno = await Usuario_AlterarSenha($('#senhaAtual').val(), nova);
+        const retorno = await Usuario_AlterarSenha($('#senhaAtual').val(), nova, lerArmazenado(CHAVE_PUSH));
         $('#formSenha')[0].reset();
         mostrarAlerta('#alertas', 'success', retorno.message);
     } catch (erro) {

@@ -53,12 +53,9 @@ public class LoginService : ILoginService
         // Hash com menos iterações que o padrão atual: regrava com a senha que acabou de conferir.
         if (precisaAtualizarHash)
         {
-            var rastreado = _usuarioRepository.FindById(usuario.Id);
-            if (rastreado is not null)
-            {
-                rastreado.SenhaHash = Criptografia.GeraHash(request.Senha);
-                _usuarioRepository.Update(rastreado);
-            }
+            // O mesmo registro que conferiu a senha: relido, poderia já ter uma senha nova, e a antiga voltaria.
+            usuario.SenhaHash = Criptografia.GeraHash(request.Senha);
+            _usuarioRepository.Update(usuario);
         }
 
         if (!usuario.EmailConfirmado)
