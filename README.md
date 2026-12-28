@@ -40,11 +40,13 @@ Produção: **https://financeiro.enzoallebrand.dev.br**
 | **Entrar / Criar conta** (`/login`) | Login por e-mail e senha, com "Mantenha-me conectado". O cadastro entra logado; a conta começa vazia (o banco não tem dados pré-cadastrados) e a categoria "Transferência" é criada sozinha na primeira transferência. |
 | **Início** (`/`) | Saldo total, entradas e saídas (sem contar transferências), barra de proporção, saldo de cada conta e as 8 últimas movimentações. Botão para ocultar os valores (fica salvo no navegador). |
 | **Extrato** (`/transacoes`) | Lista de lançamentos com busca, filtro por tipo (entradas/saídas), conta, categoria e período, chips dos filtros ativos e resumo do que está filtrado. Novo lançamento, edição e exclusão. Aceita `?contaId=`, `?categoriaId=` e `?novo=1`. |
+| **Agenda** (`/agenda`) | Calendário do mês com o total gasto em cada dia e os lançamentos do dia escolhido. Registra, edita e exclui gastos de qualquer dia, inclusive antigos; mostra os fixos já lançados e os **previstos**; "Não tive gastos" marca o dia sem criar lançamento. Aceita `?data=aaaa-mm-dd`. |
+| **Lembretes** (`/lembretes`) | Lembrete diário por notificação no celular ou computador, com horário por usuário, vários aparelhos, envio de teste e instruções para instalar o app (Android e iPhone). |
 | **Transferir** (`/transferencia`) | Transferência entre duas contas com prévia do saldo de cada uma antes de confirmar e aviso de saldo negativo. Descrição, categoria e data opcionais. |
 | **Contas** (`/contas`) | Cartões com saldo atual, entradas/saídas da conta e total geral. Cadastro, edição (nome e saldo inicial) e exclusão. |
 | **Categorias** (`/categorias`) | Categorias por natureza (Receita, Despesa ou Ambos), com contagem por tipo. Cadastro, edição e exclusão. |
 | **Lançamentos fixos** (`/fixos`) | Receitas/despesas que se repetem e entram sozinhas no extrato: todo dia N do mês, todo N-ésimo dia útil, todo último dia útil ou toda semana. Prévia das próximas 3 datas no formulário, pausar/reativar, data de término opcional. |
-| **Relatório** (`/relatorio`) | Relatório do extrato com os mesmos filtros (atalhos de período, conta, categoria, tipo, busca, sem transferências): totais, barras por categoria, mês a mês e lista. **Imprimir / salvar PDF** pelo navegador e **exportar CSV** (Excel em português). O botão "Relatório" do extrato abre com os filtros atuais. |
+| **Relatório** (`/relatorio`) | Relatório do extrato com os mesmos filtros (atalhos de período, conta, categoria, tipo, busca, sem transferências): totais, barras por categoria, mês a mês, por dia (com os dias sem gastos) e lista. **Imprimir / salvar PDF** pelo navegador e **exportar CSV** (Excel em português). O botão "Relatório" do extrato abre com os filtros atuais. |
 
 Regras de negócio principais:
 
@@ -62,6 +64,11 @@ Regras de negócio principais:
   ocorrência vira um lançamento comum (editável/excluível) com a etiqueta "Fixo"; o que foi gerado e excluído não
   volta, reativar um fixo pausado não lança o período em que ficou pausado e a data de início pode ser até 12 meses
   no passado (lança os meses anteriores na hora). Índice único `(LancamentoFixoId, DataTransacao)` impede duplicidade.
+- **Agenda:** é o extrato visto por dia (sem transferências); o que se registra nela afeta o saldo e o relatório.
+  Fixo previsto não é gravado nem somado. "Não tive gastos" é recusado se houver despesa digitada no dia, e uma
+  despesa digitada depois prevalece sobre a marca.
+- **Lembrete:** sai todos os dias no horário escolhido (Brasília, padrão 20:00), exceto no dia já marcado como "Não
+  tive gastos". No máximo um por dia.
 - Valores com no máximo 2 casas decimais e até R$ 9.999.999.999,99.
 - Cada usuário só vê e altera os próprios dados: toda consulta filtra pelo usuário do token (o id nunca vem
   do corpo da requisição).
@@ -88,20 +95,19 @@ Mesma divisão de projetos do Portal do Servidor:
 ```
 NorteFinance.sln
 ├── App.Api            Web API: controllers finas, JWT (emissão/validação), filtros de erro e de renovação
-│                      de token, rate limit, CORS, health check, LancamentoFixoWorker (rotina horária).
+│                      de token, rate limit, CORS, health check, LancamentoFixoWorker (rotina horária) e
+│                      LembreteWorker (lembretes, a cada 30 s).
 │                      Program.cs roda as migrations no boot.
 ├── App.Application    Services com as regras de negócio (um por domínio) + LogService/LogErroService.
 │                      Registro em DependencyInjectionConfig.cs.
 ├── App.Domain         Entities, DTOs, Enums, Exceptions e Interfaces (services e repositórios). Sem infra.
 ├── App.Persistence    AppDbContext, RepositoryBase<T>, UnitOfWork, Migrations.
+├── App.Infrastructure Serviços externos: envio de Web Push (notificações).
 ├── App.Common         Utilitários: Criptografia (PBKDF2), JsonLog (serialização mascarada), Texto, Valores,
 │                      CalendarioDiasUteis (feriados nacionais + Páscoa).
 ├── App.Web            Razor Pages (uma por tela) + wwwroot/js (core, services e pages) + css/site.css.
 └── App.Tests          Testes de services, segurança (JWT, autorização das controllers) e utilitários.
 ```
-
-> O Portal tem ainda um `App.Infrastructure` (HTTP, filas, storage). O Norte não integra com nenhum serviço
-> externo — o Kafka do app Java foi removido —, então esse projeto não existe aqui.
 
 **Fluxo de uma requisição**
 
@@ -136,6 +142,9 @@ Browser ── App.Web (Razor Page estática + JS) ──fetch──▶ App.Api
 | `Categoria` | `Id`, `Descricao` (150), `Tipo` (`R`/`D`/`A`), `UsuarioId` |
 | `Transacao` | `Id`, `Descricao` (500), `Valor` numeric(12,2), `Tipo` (`R`/`D`), `DataTransacao` (timestamp sem fuso), `TransferenciaId` (uuid), `LancamentoFixoId` (FK `SET NULL`), `ContaId`, `CategoriaId`, `UsuarioId`, `DataCriacao` |
 | `LancamentoFixo` | `Id`, `Descricao`, `Valor`, `Tipo`, `ContaId`, `CategoriaId`, `Regra` (1 dia do mês, 2 n-ésimo dia útil, 3 último dia útil, 4 semanal), `Dia`, `DataInicio`, `DataFim`, `UltimaOcorrencia` (gerado até), `Ativo`, `UsuarioId` |
+| `DiaSemGasto` | `Id`, `UsuarioId`, `Data` (único por usuário), `DataCriacao` — marca "Não tive gastos" |
+| `LembreteConfiguracao` | `Id`, `UsuarioId` (único), `Ativo`, `Horario`, `UltimoEnvio` |
+| `InscricaoPush` | `Id`, `UsuarioId`, `Endpoint` (único), `P256dh`, `Auth`, `DataCriacao` — aparelho que recebe notificações |
 | `LogErro` | Erros reais com código (`Codigo` único), rota, parâmetros mascarados e stack trace |
 | `LogOperacoes` | Auditoria: usuário, descrição, IP, `Antes`/`Depois` (JSON mascarado) |
 
@@ -178,7 +187,15 @@ Todas as respostas usam o envelope `RetornoApi`:
 | POST | `/LancamentoFixo/AlterarStatus/{id}?ativo=` | logado | Pausar/reativar |
 | DELETE | `/LancamentoFixo/Excluir/{id}` | logado | Mantém os lançamentos já gerados |
 | GET | `/LancamentoFixo/Simular?regra=&dia=&dataInicio=` | logado | Próximas 3 datas da regra (não grava) |
-| GET | `/Relatorio/Extrato` | logado | Filtros do extrato + `semTransferencias`; totais, por categoria, por mês e lançamentos |
+| GET | `/Relatorio/Extrato` | logado | Filtros do extrato + `semTransferencias`; totais, por categoria, por mês, por dia e lançamentos |
+| GET | `/Agenda/Mes?ano=&mes=` | logado | Todos os dias do mês com lançamentos, previstos e totais |
+| POST | `/Agenda/MarcarSemGastos` | logado | `{ data }` — até hoje e sem despesa digitada no dia |
+| DELETE | `/Agenda/DesmarcarSemGastos/{data}` | logado | |
+| GET | `/Lembrete/Obter` | logado | Configuração, chave pública VAPID e aparelhos do usuário |
+| PUT | `/Lembrete/Salvar` | logado | `{ ativo, horario: "HH:mm" }` |
+| POST | `/Lembrete/InscreverAparelho` | logado | `{ endpoint, p256dh, auth }` (PushSubscription do navegador) |
+| POST | `/Lembrete/RemoverAparelho` | logado | `{ endpoint }` |
+| POST | `/Lembrete/EnviarTeste` | logado | Notificação de teste para os aparelhos do usuário |
 | GET | `/health` | anônimo | Confere a conexão com o banco |
 
 Em desenvolvimento o documento OpenAPI fica em `/openapi/v1.json`.
@@ -213,7 +230,9 @@ Em desenvolvimento o documento OpenAPI fica em `/openapi/v1.json`.
   de `X-Forwarded-For`, aceito só de proxies em redes privadas (`ForwardedHeaders:ProxiesConfiaveis`).
 - Front com **Content-Security-Policy** sem script inline (`script-src 'self'`), `frame-ancestors 'none'`,
   `nosniff`, HSTS em produção; API sem header `Server` e com `Cache-Control: no-store`.
-- Nenhum segredo no repositório: connection string e `Jwt__Secret` só em variáveis de ambiente / `.env` da VPS.
+- Web Push: a API só envia para os serviços de push conhecidos (Google, Mozilla, Apple e Microsoft), sem seguir
+  redirecionamento; a notificação não mostra valores e sair da conta desativa o aparelho.
+- Nenhum segredo no repositório: connection string, `Jwt__Secret` e `WebPush__PrivateKey` só em variáveis de ambiente / `.env` da VPS.
 
 ---
 
@@ -240,12 +259,23 @@ Em desenvolvimento o documento OpenAPI fica em `/openapi/v1.json`.
   escuro (azul `#1e40af` / `#3b82f6`, Inter), mais complementos do Razor (foco por teclado, `hidden`).
 - `wwwroot/js/core`: `config.js` (URL da API vinda do `appsettings`), `tema-inicial.js` (tema antes de pintar,
   chave `norte_theme`), `guarda-sessao.js` (sem cookie → `/login`), `cookies.js`, `requester.js` (chamadas,
-  token, 401/403), `functions.js` (formatação, alertas, modal, confirmação, tema) e `layout.js`.
+  token, 401/403), `functions.js` (formatação, datas, alertas, modal, listas, tema), `formularios.js` (selects, gravar no modal,
+  excluir com confirmação), `lancamentos.js`, `notificacoes.js` e `layout.js`.
 - `wwwroot/js/services`: uma função por endpoint (`Conta_Listar`, `Transacao_Transferir`...).
-- Responsivo: topbar no desktop; no celular, barra inferior com Início, Extrato, Transferir, Contas e **Mais**
-  (Categorias, Lançamentos fixos, Relatório, Sair). Formulários abrem como "sheet" de baixo para cima, resumos viram
+- Responsivo: topbar no desktop; no celular, barra inferior com Início, Agenda, Extrato, Contas e **Mais**
+  (Transferir, Categorias, Lançamentos fixos, Relatório, Lembretes, Sair). Formulários abrem como "sheet" de baixo para cima, resumos viram
   linhas em telas estreitas e a lista do relatório vira cartões.
 - `wwwroot/js/pages`: lógica de cada tela.
+
+### App instalável e notificações
+
+- `manifest.webmanifest` + ícones tornam o site instalável; `sw.js` cuida só das notificações (sem cache offline).
+- Android: Chrome, Firefox, Edge e Samsung Internet recebem notificações com ou sem instalar.
+- iPhone/iPad: exige iOS 16.4 ou mais novo e o app aberto pelo ícone da Tela de Início (limite da Apple, vale para
+  qualquer navegador).
+- Exige as chaves VAPID (`WebPush:PublicKey`, `WebPush:PrivateKey`, `WebPush:Subject`), geradas uma única vez com
+  `npx web-push generate-vapid-keys`. Sem elas só o lembrete fica desativado. Trocar as chaves desativa todos os
+  aparelhos.
 
 ---
 
@@ -284,7 +314,7 @@ dotnet test App.Tests/App.Tests.csproj
 
 Cobrem as regras dos services (saldos, compatibilidade de categoria, transferência atômica com as duas pontas,
 exclusões bloqueadas, filtros do extrato, isolamento entre usuários, cadastro e login, geração dos lançamentos
-fixos sem duplicar, relatório), o calendário de dias úteis (Páscoa, Carnaval, Corpus Christi, último/5º dia útil), o JWT (round-trip,
+fixos sem duplicar, agenda, lembretes, envio de push, relatório), o calendário de dias úteis (Páscoa, Carnaval, Corpus Christi, último/5º dia útil), o JWT (round-trip,
 chave errada, `alg: none`, expiração, teto do "mantenha-me conectado"), a exigência de `[Authorize]` em todas
 as actions exceto login/cadastro e os utilitários (hash de senha, máscara de log, e-mail).
 
@@ -330,9 +360,10 @@ Push na `main` → GitHub Actions testa, publica `ghcr.io/enzo-allebrand/norte-f
 4. **Caddy**: no bloco `financeiro.enzoallebrand.dev.br`, troque os upstreams `financeiro-api:8080` /
    `financeiro-web:80` por `norte-finance-api:8080` / `norte-finance-web:8080` (modelo em
    [`deploy/Caddyfile.example`](deploy/Caddyfile.example)) e recarregue o Caddy.
-5. **Conferir**: `curl https://financeiro.enzoallebrand.dev.br/api/health` → `Healthy`; criar uma conta, um
+5. **Notificações** (opcional): gere as chaves VAPID e preencha `WebPush__*` no `.env`.
+6. **Conferir**: `curl https://financeiro.enzoallebrand.dev.br/api/health` → `Healthy`; criar uma conta, um
    lançamento e uma transferência pela tela.
-6. **Desligar o app Java** quando estiver tudo certo: `docker compose down` em `/opt/stack/apps/financeiro`
+7. **Desligar o app Java** quando estiver tudo certo: `docker compose down` em `/opt/stack/apps/financeiro`
    (libera também o Kafka e o volume `kafka_financeiro_data`, que pode ser removido depois).
 
 > O banco é novo: os usuários do app Java precisam criar a conta de novo (o schema e o hash de senha mudaram).
@@ -367,14 +398,11 @@ docker exec postgres pg_dump -U postgres -Fc norte_finance > backup_norte_financ
 
 ## Documentos
 
-- [`docs/PROXIMOS-PASSOS.md`](docs/PROXIMOS-PASSOS.md) — roteiro para colocar o Norte .NET em produção no lugar
-  do app Java (banco, segredos, GitHub, VPS, Caddy, desligamento do app antigo), escrito para ser seguido por uma
-  pessoa ou por um assistente de IA.
-- [`docs/estudo-integracao-bancaria.md`](docs/estudo-integracao-bancaria.md) — estudo de como fazer as
-  movimentações dos bancos (Pix no PicPay, Nubank, Inter, Mercado Pago...) entrarem sozinhas no app: Open Finance,
-  agregadores (Pluggy, Belvo), APIs dos bancos e alternativas caseiras, com recomendação em fases.
-- [`.agents/skills/finance/SKILL.md`](.agents/skills/finance/SKILL.md) — skill para assistentes de IA (Antigravity
-  e compatíveis): arquitetura, convenções, pegadinhas, checklist de funcionalidade nova e regras de commit/deploy.
+- [`docs/PROXIMOS-PASSOS.md`](docs/PROXIMOS-PASSOS.md) — roteiro do próximo deploy (preparo da VPS, chaves dos
+  lembretes, conferência e rollback), para uma pessoa ou um assistente de IA.
+- [`.agents/skills/finance/SKILL.md`](.agents/skills/finance/SKILL.md) — skill para assistentes de IA: mapa por
+  área (acesso, lançamentos, agenda e lembretes, cadastros, relatório), arquitetura, segurança e checklist de
+  funcionalidade nova.
 
 ---
 

@@ -1,0 +1,74 @@
+@page "/agenda"
+@model App.Web.Pages.AgendaModel
+@{
+    ViewData["Title"] = "Agenda de gastos";
+}
+
+<div class="page-header">
+    <div class="page-title-group">
+        <h1>Agenda</h1>
+        <p class="subtitle">Seus gastos dia a dia</p>
+    </div>
+    <div class="header-actions">
+        <a class="btn btn-soft" id="btnRelatorio" href="/relatorio">Relatório do mês</a>
+    </div>
+</div>
+
+<div id="alertas"></div>
+
+<div class="agenda-layout">
+    <section class="card agenda-calendario" aria-labelledby="tituloMes">
+        <div class="agenda-mes">
+            <button type="button" class="row-icon-btn" id="btnMesAnterior" aria-label="Mês anterior">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+            </button>
+            <h2 id="tituloMes" aria-live="polite"></h2>
+            <button type="button" class="row-icon-btn" id="btnMesSeguinte" aria-label="Próximo mês">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+            </button>
+            <button type="button" class="btn btn-secondary btn-small" id="btnHoje">Hoje</button>
+        </div>
+
+        <div class="agenda-semana" aria-hidden="true">
+            <span>dom</span><span>seg</span><span>ter</span><span>qua</span><span>qui</span><span>sex</span><span>sáb</span>
+        </div>
+        <div class="agenda-grade" id="gradeDias"></div>
+
+        <dl class="agenda-resumo">
+            <div><dt>Gastos do mês</dt><dd class="num negative" id="totalGastos"></dd></div>
+            <div><dt>Fixos previstos</dt><dd class="num" id="totalPrevisto"></dd></div>
+            <div><dt>Receitas</dt><dd class="num positive" id="totalReceitas"></dd></div>
+            <div><dt>Dias sem gastos</dt><dd class="num" id="diasSemGastos"></dd></div>
+        </dl>
+    </section>
+
+    <section class="card card-flush agenda-dia" aria-labelledby="tituloDia">
+        <div class="agenda-dia-topo">
+            <div>
+                <h2 id="tituloDia" aria-live="polite"></h2>
+                <span class="feed-meta" id="resumoDia"></span>
+            </div>
+            <button type="button" class="btn btn-primary btn-small" id="btnNovo" disabled>Novo gasto</button>
+        </div>
+
+        <div class="loading-state" id="carregando">
+            <span class="spinner"></span>
+            <span>Carregando agenda...</span>
+        </div>
+
+        <div class="feed-list" id="listaDia"></div>
+
+        <div class="agenda-sem-gastos" id="blocoSemGastos" hidden>
+            <span id="textoSemGastos"></span>
+            <button type="button" class="btn btn-secondary btn-small" id="btnSemGastos"></button>
+        </div>
+    </section>
+</div>
+
+<partial name="_ModalLancamento" />
+
+@section Scripts
+{
+    <script src="~/js/core/lancamentos.js" asp-append-version="true"></script>
+    <script src="~/js/pages/agenda.js" asp-append-version="true"></script>
+}

@@ -56,11 +56,49 @@ function formatarData(isoData) {
     return p ? `${p.dia}/${p.mes}/${p.ano}` : '';
 }
 
+// Date -> ISO no horário local (toISOString sozinho devolve em UTC).
+function _isoLocal(data) {
+    return new Date(data.getTime() - data.getTimezoneOffset() * 60000).toISOString();
+}
+
 // Valor para <input type="datetime-local"> com o horário atual.
 function agoraParaInput() {
-    const agora = new Date();
-    const deslocamento = agora.getTimezoneOffset() * 60000;
-    return new Date(agora.getTime() - deslocamento).toISOString().slice(0, 16);
+    return _isoLocal(new Date()).slice(0, 16);
+}
+
+// Date (horário local) -> "aaaa-mm-dd"
+function dataParaIso(data) {
+    return _isoLocal(data).slice(0, 10);
+}
+
+function hojeIso() {
+    return dataParaIso(new Date());
+}
+
+const NOMES_MESES = Object.freeze(['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro',
+    'Outubro', 'Novembro', 'Dezembro']);
+const NOMES_DIAS_SEMANA = Object.freeze(['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira',
+    'Sexta-feira', 'Sábado']);
+
+// "2026-03" -> "mar/2026"
+function formatarMesAno(aaaamm) {
+    const [ano, mes] = aaaamm.split('-');
+    return `${NOMES_MESES[Number(mes) - 1].slice(0, 3).toLowerCase()}/${ano}`;
+}
+
+// "aaaa-mm-dd" -> 0 (domingo) a 6 (sábado)
+function diaDaSemana(iso) {
+    return new Date(iso + 'T00:00:00Z').getUTCDay();
+}
+
+// "aaaa-mm-dd" que existe no calendário e está na faixa aceita pela API (1900 a 2100).
+function dataIsoValida(texto) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(texto || '')) {
+        return false;
+    }
+    const data = new Date(texto + 'T00:00:00Z');
+    return !Number.isNaN(data.getTime()) && data.toISOString().slice(0, 10) === texto
+        && data.getUTCFullYear() >= 1900 && data.getUTCFullYear() <= 2100;
 }
 
 // <input type="datetime-local"> ("aaaa-mm-ddThh:mm") -> API ("aaaa-mm-ddThh:mm:ss"); vazio = undefined (agora).
@@ -119,6 +157,68 @@ function htmlIconeTransacao(t) {
         : `<span class="feed-icon feed-icon-expense" aria-hidden="true">${ICONES.saida}</span>`;
 }
 
+// Linha das listas (.feed-row). titulo, meta e valor são escapados aqui; icone, etiquetas e acoes são HTML pronto.
+function htmlLinhaFeed({ icone, titulo, href, etiquetas = '', meta, valor, classeValor = '', acoes = '', classe = '' }) {
+    const htmlTitulo = href
+        ? `<a href="${escaparHTML(href)}" class="feed-title">${escaparHTML(titulo)}</a>`
+        : `<span class="feed-title">${escaparHTML(titulo)}</span>`;
+
+    return `
+        <div class="feed-row ${classe}">
+            <div class="feed-left">
+                ${icone}
+                <div class="feed-body">
+                    <div class="feed-title-line">${htmlTitulo}${etiquetas}</div>
+                    <span class="feed-meta">${escaparHTML(meta)}</span>
+                </div>
+            </div>
+            <div class="feed-right">
+                ${valor === undefined ? '' : `<span class="feed-amount num ${classeValor}">${escaparHTML(valor)}</span>`}
+                ${acoes ? `<div class="row-actions">${acoes}</div>` : ''}
+            </div>
+        </div>`;
+}
+
+// Botões [data-editar] e [data-excluir] de listas e cartões. nome: "conta", "lançamento"...
+function htmlBotaoEditar(id, nome) {
+    return `<button type="button" class="row-icon-btn" data-editar="${id}" title="Editar ${nome}" aria-label="Editar ${nome}">${ICONES.editar}</button>`;
+}
+
+function htmlBotaoExcluir(id, nome) {
+    return `<button type="button" class="row-icon-btn row-icon-btn-danger" data-excluir="${id}" title="Excluir ${nome}" aria-label="Excluir ${nome}">${ICONES.excluir}</button>`;
+}
+
+function classeDoTipo(tipo) {
+    return tipo === 'R' ? 'positive' : 'negative';
+}
+
+// "+ R$ 10,00" (receita) ou "- R$ 10,00" (despesa)
+function valorComSinal(tipo, valor) {
+    return `${tipo === 'R' ? '+' : '-'} ${formatarMoeda(valor)}`;
+}
+
+/* ===== Armazenamento do navegador ===== */
+
+// Pode estar bloqueado (aba anônima, política do navegador): nunca lança erro. Ler bloqueado = null.
+function lerArmazenado(chave, armazenamento = 'localStorage') {
+    try {
+        return window[armazenamento].getItem(chave);
+    } catch (e) {
+        return null;
+    }
+}
+
+// valor null apaga a chave.
+function gravarArmazenado(chave, valor, armazenamento = 'localStorage') {
+    try {
+        if (valor === null) {
+            window[armazenamento].removeItem(chave);
+        } else {
+            window[armazenamento].setItem(chave, valor);
+        }
+    } catch (e) { /* bloqueado: vale só para esta página */ }
+}
+
 /* ===== Tema claro/escuro ===== */
 
 function temaAtual() {
@@ -128,9 +228,7 @@ function temaAtual() {
 function aplicarTema(tema) {
     const normalizado = tema === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', normalizado);
-    try {
-        localStorage.setItem(CHAVE_TEMA, normalizado);
-    } catch (e) { /* armazenamento bloqueado: vale só para esta página */ }
+    gravarArmazenado(CHAVE_TEMA, normalizado);
     atualizarBotoesTema();
 }
 
@@ -207,9 +305,9 @@ function fecharModal(seletor) {
     _focoAntesDoModal = null;
 }
 
-// Modal ocupado (salvando): não fecha por Esc nem clique fora.
+// Modal ocupado (salvando): não fecha por Esc, clique fora nem pelos botões de fechar.
 function definirModalOcupado(seletor, ocupado) {
-    $(seletor).attr('data-ocupado', ocupado ? '1' : null);
+    $(seletor).attr('data-ocupado', ocupado ? '1' : null).find('[data-fechar-modal]').prop('disabled', ocupado);
 }
 
 $(document).on('click', '.modal-backdrop', function (evento) {

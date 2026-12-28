@@ -390,19 +390,19 @@ public class TransacaoService : ITransacaoService
 
     private static List<TransacaoDTO> Projetar(IQueryable<Transacao> query)
         => query.Select(x => new TransacaoDTO
-            {
-                Id = x.Id,
-                Descricao = x.Descricao,
-                Valor = x.Valor,
-                Tipo = x.Tipo == TipoTransacao.Receita ? "R" : "D",
-                DataTransacao = x.DataTransacao,
-                TransferenciaId = x.TransferenciaId,
-                ContaId = x.ContaId,
-                ContaDescricao = x.Conta!.Descricao,
-                CategoriaId = x.CategoriaId,
-                CategoriaDescricao = x.Categoria!.Descricao,
-                LancamentoFixoId = x.LancamentoFixoId
-            })
+        {
+            Id = x.Id,
+            Descricao = x.Descricao,
+            Valor = x.Valor,
+            Tipo = x.Tipo == TipoTransacao.Receita ? "R" : "D",
+            DataTransacao = x.DataTransacao,
+            TransferenciaId = x.TransferenciaId,
+            ContaId = x.ContaId,
+            ContaDescricao = x.Conta!.Descricao,
+            CategoriaId = x.CategoriaId,
+            CategoriaDescricao = x.Categoria!.Descricao,
+            LancamentoFixoId = x.LancamentoFixoId
+        })
             .ToList();
 
     private static TransacaoDTO Mapear(Transacao x, Conta conta, Categoria categoria)

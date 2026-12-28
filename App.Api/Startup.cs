@@ -71,9 +71,11 @@ public class Startup
         services.AddOpenApi();
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database");
         services.AddHostedService<LancamentoFixoWorker>();
+        services.AddHostedService<LembreteWorker>();
 
         Persistence.DependencyInjectionConfig.Inject(services);
         Application.DependencyInjectionConfig.Inject(services);
+        Infrastructure.DependencyInjectionConfig.Inject(services, _configuration);
     }
 
     public void Configure(IApplicationBuilder app)

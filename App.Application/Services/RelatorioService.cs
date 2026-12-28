@@ -7,21 +7,24 @@ using App.Domain.Interfaces.Repositories;
 namespace App.Application.Services;
 
 // Relatório do extrato: mesmos filtros e regras do Transacao/Listar (ITransacaoService), mais os totais
-// agrupados por categoria e por mês. A tela imprime/salva em PDF pelo navegador e exporta CSV.
+// agrupados por categoria, por mês e por dia. A tela imprime/salva em PDF pelo navegador e exporta CSV.
 public class RelatorioService : IRelatorioService
 {
     private readonly ITransacaoService _transacaoService;
+    private readonly IAgendaService _agendaService;
     private readonly IRepositoryBase<Conta> _contaRepository;
     private readonly IRepositoryBase<Categoria> _categoriaRepository;
     private readonly ILogService _logService;
 
     public RelatorioService(
         ITransacaoService transacaoService,
+        IAgendaService agendaService,
         IRepositoryBase<Conta> contaRepository,
         IRepositoryBase<Categoria> categoriaRepository,
         ILogService logService)
     {
         _transacaoService = transacaoService;
+        _agendaService = agendaService;
         _contaRepository = contaRepository;
         _categoriaRepository = categoriaRepository;
         _logService = logService;
@@ -33,6 +36,11 @@ public class RelatorioService : IRelatorioService
 
         var receitas = lancamentos.Where(x => x.Tipo == "R").Sum(x => x.Valor);
         var despesas = lancamentos.Where(x => x.Tipo == "D").Sum(x => x.Valor);
+
+        // "Sem gastos" vale para o dia inteiro: num recorte por conta ou categoria a informação enganaria.
+        var diaInteiro = filtro.ContaId is null && filtro.CategoriaId is null
+                         && string.IsNullOrWhiteSpace(filtro.Tipo) && string.IsNullOrWhiteSpace(filtro.Busca);
+        var semGastos = diaInteiro ? _agendaService.DiasSemGastos(filtro.DataInicio, filtro.DataFim, auth) : [];
 
         var relatorio = new RelatorioExtratoDTO
         {
@@ -80,11 +88,35 @@ public class RelatorioService : IRelatorioService
                     return new RelatorioMesDTO { Mes = g.Key, Receitas = r, Despesas = d, Saldo = r - d };
                 })
                 .ToList(),
+            PorDia = PorDia(lancamentos, semGastos),
+            DiasSemGastos = semGastos.Count,
             Lancamentos = lancamentos
         };
 
         _logService.InsereLog(auth, $"Gerou o relatório do extrato ({DescreverFiltro(relatorio)}; {relatorio.Quantidade} lançamento(s)).", ip);
         return relatorio;
+    }
+
+    private static List<RelatorioDiaDTO> PorDia(List<TransacaoDTO> lancamentos, List<DateOnly> semGastos)
+    {
+        var porData = lancamentos.ToLookup(x => DateOnly.FromDateTime(x.DataTransacao));
+        var marcados = semGastos.ToHashSet();
+
+        return porData.Select(x => x.Key).Union(marcados).Order()
+            .Select(data =>
+            {
+                var receitas = porData[data].Where(x => x.Tipo == "R").Sum(x => x.Valor);
+                var despesas = porData[data].Where(x => x.Tipo == "D").Sum(x => x.Valor);
+                return new RelatorioDiaDTO
+                {
+                    Data = data,
+                    Receitas = receitas,
+                    Despesas = despesas,
+                    Saldo = receitas - despesas,
+                    SemGastos = marcados.Contains(data)
+                };
+            })
+            .ToList();
     }
 
     private static decimal Percentual(decimal parte, decimal total)

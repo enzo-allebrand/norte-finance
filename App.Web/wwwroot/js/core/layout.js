@@ -11,11 +11,14 @@ function marcarNavegacaoAtiva() {
     });
 
     // Celular: "Mais" fica ativo nas telas que moram no menu dele.
-    const noMais = ['/categorias', '/fixos', '/relatorio'].some(alvo => caminho.startsWith(alvo));
+    const noMais = ['/transferencia', '/categorias', '/fixos', '/relatorio', '/lembretes'].some(alvo => caminho.startsWith(alvo));
     $('[data-nav-mais]').toggleClass('active', noMais);
 }
 
-function sair() {
+// O aparelho deixa de receber os lembretes desta conta antes de o token ser apagado.
+async function sair() {
+    $('#btnSair, [data-sair]').prop('disabled', true);
+    await desinscreverAoSair();
     LimparSessao();
     window.location.replace('/login');
 }
@@ -35,6 +38,7 @@ async function carregarUsuarioDoTopo() {
 $(function () {
     marcarNavegacaoAtiva();
     carregarUsuarioDoTopo();
+    renovarInscricaoSePerdida();
 
     $('#btnSair, [data-sair]').on('click', sair);
     $('#btnMais').on('click', () => abrirModal('#modalMais'));

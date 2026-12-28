@@ -1881,7 +1881,7 @@ a.feed-title:hover {
 }
 
 /* ==========================================================================
-   Navegação: menu "Mais" no celular e topnav com 7 itens
+   Navegação: menu "Mais" no celular e topnav com 8 itens
    ========================================================================== */
 
 .badge-fixo {
@@ -1899,8 +1899,17 @@ a.feed-title:hover {
 
 @media (min-width: 781px) and (max-width: 1000px) {
   .topnav a {
-    padding: 0.4rem 0.5rem;
+    padding: 0.4rem 0.42rem;
     font-size: 0.8rem;
+  }
+
+  .topbar .brand-name {
+    display: none;
+  }
+
+  .topbar-inner {
+    gap: 0.4rem;
+    padding: 0 1rem;
   }
 
   .user-first-name {
@@ -2363,5 +2372,219 @@ a.feed-title:hover {
 @media screen and (max-width: 600px) {
   .tabela-lancamentos td.col-meta {
     display: block;
+  }
+}
+
+/* ==========================================================================
+   Agenda de gastos e lembretes
+   ========================================================================== */
+
+.agenda-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.agenda-mes {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.8rem;
+}
+
+.agenda-mes h2 {
+  font-size: 1rem;
+}
+
+.agenda-mes .btn {
+  margin-left: auto;
+}
+
+.agenda-semana,
+.agenda-grade {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.agenda-semana {
+  margin-bottom: 0.3rem;
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.agenda-grade[aria-busy='true'] {
+  opacity: 0.5;
+}
+
+.agenda-celula {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  min-width: 0;
+  height: 54px;
+  padding: 0.2rem 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.agenda-celula:hover {
+  background: var(--surface-hover);
+}
+
+.agenda-celula:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.agenda-celula.selecionada {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.agenda-numero {
+  position: relative;
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.agenda-celula.hoje .agenda-numero {
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Dia com receita. */
+.agenda-ponto {
+  position: absolute;
+  top: 0.15rem;
+  right: -0.5rem;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--positive);
+}
+
+.agenda-valor {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.agenda-valor.previsto {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.agenda-resumo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem 1rem;
+  margin: 0.9rem 0 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+}
+
+.agenda-resumo dt {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.agenda-resumo dd {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.agenda-dia-topo,
+.agenda-sem-gastos {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.15rem;
+}
+
+.agenda-dia-topo h2 {
+  font-size: 1rem;
+}
+
+.agenda-dia-topo .btn,
+.agenda-sem-gastos .btn {
+  flex-shrink: 0;
+}
+
+.agenda-dia .feed-list,
+.agenda-sem-gastos {
+  border-top: 1px solid var(--border);
+}
+
+.agenda-sem-gastos {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+/* A coluna do dia é estreita: título com mais de uma linha em vez de cortado. */
+.agenda-dia .feed-title-line {
+  flex-wrap: wrap;
+}
+
+.agenda-dia .feed-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.agenda-dia .feed-meta {
+  white-space: normal;
+}
+
+.feed-row-previsto .feed-icon,
+.feed-row-previsto .feed-amount {
+  opacity: 0.65;
+}
+
+.lembrete-secao {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.lembrete-secao:first-child {
+  margin-top: 0;
+}
+
+.lembrete-secao h2 {
+  font-size: 1rem;
+}
+
+.lembrete-secao h3 {
+  font-size: 0.88rem;
+}
+
+.lembrete-secao ol {
+  margin: 0.4rem 0;
+  padding-left: 1.2rem;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+.lembrete-secao li + li {
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 780px) {
+  .agenda-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

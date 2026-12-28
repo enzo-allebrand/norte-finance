@@ -39,15 +39,7 @@
 
 <div class="modal-backdrop sheet-backdrop" id="modalConta" role="dialog" aria-modal="true" aria-labelledby="tituloModalConta" hidden>
     <div class="modal-dialog" tabindex="-1">
-        <div class="sheet-head">
-            <h2 id="tituloModalConta">Nova conta</h2>
-            <button type="button" class="row-icon-btn" data-fechar-modal aria-label="Fechar">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-            </button>
-        </div>
+        <partial name="_ModalTopo" model='("tituloModalConta", "Nova conta")' />
 
         <div id="alertasModal"></div>
 

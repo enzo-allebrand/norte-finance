@@ -21,6 +21,9 @@ public class AppDbContext : DbContext
     public DbSet<Categoria> Categoria { get; set; }
     public DbSet<Transacao> Transacao { get; set; }
     public DbSet<LancamentoFixo> LancamentoFixo { get; set; }
+    public DbSet<DiaSemGasto> DiaSemGasto { get; set; }
+    public DbSet<LembreteConfiguracao> LembreteConfiguracao { get; set; }
+    public DbSet<InscricaoPush> InscricaoPush { get; set; }
     public DbSet<LogErro> LogErro { get; set; }
     public DbSet<LogOperacoes> LogOperacoes { get; set; }
 
@@ -82,6 +85,29 @@ public class AppDbContext : DbContext
             entity.HasIndex(x => x.Ativo);
             entity.HasOne(x => x.Conta).WithMany().HasForeignKey(x => x.ContaId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Categoria).WithMany().HasForeignKey(x => x.CategoriaId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DiaSemGasto>(entity =>
+        {
+            entity.HasIndex(x => new { x.UsuarioId, x.Data }).IsUnique();
+            entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<LembreteConfiguracao>(entity =>
+        {
+            entity.Property(x => x.Versao).IsRowVersion();
+            entity.HasIndex(x => x.UsuarioId).IsUnique();
+            entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<InscricaoPush>(entity =>
+        {
+            entity.Property(x => x.Endpoint).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.P256dh).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.Auth).HasMaxLength(100).IsRequired();
+            entity.HasIndex(x => x.Endpoint).IsUnique();
+            entity.HasIndex(x => x.UsuarioId);
             entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
         });
 

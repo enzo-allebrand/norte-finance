@@ -22,6 +22,7 @@
 
             <nav class="topnav" aria-label="Navegação principal">
                 <a href="/" data-nav-path="/">Início</a>
+                <a href="/agenda" data-nav-path="/agenda">Agenda</a>
                 <a href="/transacoes" data-nav-path="/transacoes">Extrato</a>
                 <a href="/transferencia" data-nav-path="/transferencia">Transferir</a>
                 <a href="/contas" data-nav-path="/contas">Contas</a>
@@ -31,6 +32,12 @@
             </nav>
 
             <div class="topbar-actions">
+                <a href="/lembretes" class="icon-btn" title="Lembretes" aria-label="Lembretes">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                    </svg>
+                </a>
                 <partial name="_BotaoTema" />
 
                 <div class="user-pill" id="userPill" hidden>
@@ -64,6 +71,16 @@
             <span>Início</span>
         </a>
 
+        <a href="/agenda" data-nav-path="/agenda">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                <rect x="3" y="4.5" width="18" height="16.5" rx="2.5" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+                <line x1="8" y1="2.5" x2="8" y2="6.5" />
+                <line x1="16" y1="2.5" x2="16" y2="6.5" />
+            </svg>
+            <span>Agenda</span>
+        </a>
+
         <a href="/transacoes" data-nav-path="/transacoes">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
                 <line x1="8" y1="6" x2="21" y2="6" />
@@ -74,16 +91,6 @@
                 <circle cx="4" cy="18" r="1" fill="currentColor" stroke="none" />
             </svg>
             <span>Extrato</span>
-        </a>
-
-        <a href="/transferencia" data-nav-path="/transferencia">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                <path d="M17 3l4 4-4 4" />
-                <path d="M3 7h18" />
-                <path d="M7 21l-4-4 4-4" />
-                <path d="M21 17H3" />
-            </svg>
-            <span>Transferir</span>
         </a>
 
         <a href="/contas" data-nav-path="/contas">
@@ -107,16 +114,17 @@
 
 <div class="modal-backdrop sheet-backdrop" id="modalMais" role="dialog" aria-modal="true" aria-labelledby="tituloModalMais" hidden>
     <div class="modal-dialog" tabindex="-1">
-        <div class="sheet-head">
-            <h2 id="tituloModalMais">Mais opções</h2>
-            <button type="button" class="row-icon-btn" data-fechar-modal aria-label="Fechar">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-            </button>
-        </div>
+        <partial name="_ModalTopo" model='("tituloModalMais", "Mais opções")' />
         <nav class="mais-menu" aria-label="Mais opções">
+            <a href="/transferencia" data-nav-path="/transferencia">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                    <path d="M17 3l4 4-4 4" />
+                    <path d="M3 7h18" />
+                    <path d="M7 21l-4-4 4-4" />
+                    <path d="M21 17H3" />
+                </svg>
+                <span>Transferir</span>
+            </a>
             <a href="/categorias" data-nav-path="/categorias">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
                     <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
@@ -141,6 +149,13 @@
                     <line x1="8" y1="17" x2="13" y2="17" />
                 </svg>
                 <span>Relatório do extrato</span>
+            </a>
+            <a href="/lembretes" data-nav-path="/lembretes">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+                <span>Lembretes e notificações</span>
             </a>
             <button type="button" class="mais-menu-sair" data-sair>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">

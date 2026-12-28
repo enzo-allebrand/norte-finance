@@ -1,147 +1,87 @@
 ---
 name: finance
-description: Manutenção e evolução do Norte Finance (app de finanças pessoais em .NET 10 + Razor Pages + jQuery, PostgreSQL/EF Core, em produção em financeiro.enzoallebrand.dev.br). Use sempre que for criar ou alterar funcionalidade, corrigir bug, revisar código, mexer em migrations, telas, deploy ou commits deste repositório.
+description: >
+  Mapa vivo do Norte Finance — app de finanças pessoais em .NET 10, Razor Pages, jQuery e PostgreSQL/EF Core.
+  Use SEMPRE que o trabalho envolver este repositório: criar ou alterar tela, corrigir bug, revisar código,
+  mexer em migrations, testes, deploy ou commits. Cobre login/sessão, início, contas, categorias, lançamentos,
+  extrato, transferências, lançamentos fixos, agenda de gastos, "Não tive gastos", lembretes, notificações
+  push, app instalável (PWA) e relatório. Identifique a área, consulte o índice ANTES de alterar código e
+  proponha registrar aprendizados ao final.
 ---
 
-# Norte Finance
+# Norte Finance — mapa por área
 
-App de finanças pessoais (contas, categorias, lançamentos, transferências, lançamentos fixos/recorrentes,
-relatório do extrato). Reescrita em .NET do antigo app Java/Quarkus + Kafka + Angular (`poo-faculdade`), com a
-**mesma arquitetura do Portal do Servidor** e o **mesmo visual do app Angular**. Está em produção em
-`https://financeiro.enzoallebrand.dev.br` desde 23/12/2026 (substituiu o app Java).
+Skill roteadora. Guarda **como o app está organizado e como cada módulo funciona ponta a ponta**, separado por
+área. Dois usos: **consultar** o módulo certo antes de mexer e **alimentar** a base com o que foi aprendido.
 
-Leia também, quando precisar de detalhe: `README.md` (arquitetura, API, segurança, deploy),
-`docs/PROXIMOS-PASSOS.md` (VPS, segredos, backlog) e `docs/estudo-integracao-bancaria.md`.
+O Norte Finance é um app de finanças pessoais: um front (App.Web, Razor Pages + jQuery) sobre uma API (App.Api,
+.NET 10) que persiste em PostgreSQL (EF Core). Cada usuário só enxerga os próprios dados.
 
-## Regras que não se negociam
+## Roteamento — descobrir a área (FAÇA PRIMEIRO)
 
-1. **Commits**: autor `Enzo Allebrand <enzoedu445@gmail.com>`, **sem** linha `Co-Authored-By` nem qualquer
-   menção a IA. Use `git -c user.name="Enzo Allebrand" -c user.email="enzoedu445@gmail.com" commit ...`.
-   Nunca use outro e-mail. Commit e push só quando o Enzo pedir.
-2. **Segredos fora do repositório** (repo público): nada de senha, connection string real ou `Jwt:Secret` em
-   arquivo versionado. Local: `App.Api/appsettings.Development.json` (ignorado pelo git). Produção: `.env` na VPS.
-3. **Produção**: nada destrutivo (DROP, `docker volume rm`, apagar pasta, `migrations remove` de migration já
-   aplicada) sem backup (`pg_dump`) e confirmação explícita do Enzo.
-4. **Manter a arquitetura e o clean code**: siga os padrões abaixo; não introduza MediatR, AutoMapper,
-   repositório específico por entidade, async "só porque sim" ou framework de front.
-5. Em dúvida sobre regra de negócio, **pergunte** antes de implementar.
+1. **Infira a área** pela tarefa e pelos arquivos:
+   - login, cadastro, sessão, token, cookie, "mantenha-me conectado" → Acesso;
+   - lançamento, extrato, transferência, saldo, lançamento fixo, recorrência, dia útil → Lançamentos;
+   - agenda, calendário, diário de gastos, "Não tive gastos", lembrete, notificação, push, PWA, service
+     worker → Agenda e lembretes;
+   - conta, categoria, tela inicial → Cadastros e início;
+   - relatório, CSV, impressão, PDF → Relatório.
+2. **Banco, camadas, front, testes ou deploy** → `arquitetura.md`. **Autorização, dados sensíveis, CSP,
+   segredos** → `seguranca.md`.
+3. **Tenho certeza de 1 área** → abra `areas/<area>/indice.md` e siga.
+4. **Não achei / ambíguo** → **PARE e pergunte** antes de executar.
 
-## Arquitetura (camadas)
+## Áreas
 
-```
-App.Api          Controllers finas, Startup (DI, JWT, rate limit, CORS), Erros/, Auth/, Workers/
-App.Application  Services (regra de negócio + log de auditoria) — DependencyInjectionConfig registra tudo
-App.Domain       Entities, DTOs, Enums, Exceptions, Interfaces (Application e Repositories)
-App.Persistence  AppDbContext, RepositoryBase<T>, UnitOfWork, Migrations
-App.Common       Utilitários sem dependência (Criptografia, JsonLog, Texto, Valores, CalendarioDiasUteis)
-App.Web          Razor Pages "casca" + jQuery: o conteúdo vem da API via JS (wwwroot/js)
-App.Tests        xUnit v3 + NSubstitute, RepositorioFake<T> em memória, fixture Cenario
-```
+| Área | Arquivo | Telas |
+|------|---------|-------|
+| Arquitetura, convenções, build e deploy | `arquitetura.md` | — |
+| Segurança e segredos | `seguranca.md` | — |
+| Acesso | `areas/acesso/indice.md` | `/login` |
+| Lançamentos | `areas/lancamentos/indice.md` | `/transacoes`, `/transferencia`, `/fixos` |
+| Agenda e lembretes | `areas/agenda/indice.md` | `/agenda`, `/lembretes` |
+| Cadastros e início | `areas/cadastros/indice.md` | `/`, `/contas`, `/categorias` |
+| Relatório | `areas/relatorio/indice.md` | `/relatorio` |
 
-Dependências: Api → Application → Domain ← Persistence; Common é usado por todos. Application **não** referencia
-EF Core (só `IQueryable`/`IRepositoryBase<T>`).
+Cada `indice.md` traz o caminho tela → JS → controller → service → entidade, as regras e as pegadinhas.
 
-### Fluxo de uma requisição
+## Antes de alterar (OBRIGATÓRIO)
 
-1. Controller herda `NorteFinanceControllerBase`, tem `[Authorize(Policy = nameof(TipoUsuario.Usuario))]`
-   (o teste `ControllersSegurancaTests` falha se faltar) e só faz
-   `Ok(RetornoApi.Sucesso(_service.X(request, ObterAuth(), ObterIp()), "Mensagem."))`. Sem try/catch.
-2. Service recebe `AuthData auth` (+ `string? ip` quando grava) e **sempre filtra por `auth.IdUsuario`**
-   (id de outro usuário = "não encontrado", nunca 403 — evita IDOR).
-3. Mensagem para o usuário = `throw new RegraNegocioException("...")` → 400 `aviso`.
-   `NaoAutenticadoException` → 401, `AcessoNegadoException` → 403.
-4. Exceção não tratada: `LogErroActionFilter` → `ErroApi`: 500 genérico + código do `LogErro`.
-   Índice único → 409 (mensagem de `[MensagemConflito("...")]` na action);
-   `DbUpdateConcurrencyException`/FK violada (corrida) → 409 "atualize a página".
-5. Toda gravação registra auditoria com `_logService.InsereLog(auth, "Descrição.", ip, antes:, depois:)`
-   **depois** que a operação deu certo (usa scope próprio; nunca derruba a operação).
-6. Resposta é sempre o envelope `RetornoApi { status, data, message, token, codigoErro }`. O `RenovarTokenFilter`
-   coloca token renovado em toda resposta autenticada (sessão deslizante).
+1. **Entenda o comportamento atual** no índice da área.
+2. **Classifique a mudança:** correção de bug real pode seguir; mudança de regra de negócio → **confirme antes**.
+3. **Rastreie o impacto.** Um lançamento aparece em início, extrato, agenda, relatório e saldo da conta.
+4. **Produção:** nada destrutivo (DROP, `docker volume rm`, `migrations remove` de migration já aplicada) sem
+   backup e confirmação explícita do responsável. Push na `main` publica em produção.
+5. **Commit e push só quando pedidos.** Use a identidade git configurada por quem está trabalhando.
+6. **Na dúvida, pergunte; não assuma.**
 
-### Persistência — pegadinhas
+## Convenções (resumo — detalhe em `arquitetura.md`)
 
-- `IRepositoryBase<T>.Query(where)` é **AsNoTracking**. Para alterar: leia com `Query`, altere e chame
-  `Update(entidade)`. Não carregue navegações (`Include`) em entidade que vai ser alterada (Update anexa o grafo).
-- Cada `Insert/Update/Remove` já faz `SaveChanges`. Várias gravações que precisam ser atômicas:
-  `_unitOfWork.ExecuteInTransaction(() => { ... })` (aninhar é seguro; no rollback o ChangeTracker é limpo).
-- `LancamentoFixo.Versao` é o `xmin` do PostgreSQL (concorrência otimista entre a rotina e o usuário). Se outra
-  entidade precisar do mesmo controle: `public uint Versao { get; set; }` + `.IsRowVersion()` no AppDbContext
-  (o Npgsql não gera DDL para xmin).
-- Datas: `DateTime` sem fuso (`timestamp without time zone`, horário de Brasília; container com
-  `TZ=America/Sao_Paulo`, switch `Npgsql.EnableLegacyTimestampBehavior`). Datas sem hora: `DateOnly`.
-- Valores: `decimal` com `HasPrecision(12, 2)`; valide com `TransacaoService.ValidarValor` / `Valores`.
-- Enums gravados como código de uma letra (`R`, `D`, `A`) via converter; `RegraRecorrencia` como int.
-- Mudou entidade ou `AppDbContext`? Gere migration (o CI barra modelo sem migration):
-  `dotnet tool run dotnet-ef migrations add NomeDaMudanca --project App.Persistence --startup-project App.Api`.
-  Migrations rodam no boot da API. Nunca edite migration já aplicada em produção.
+- **Camadas:** `App.Api` → `App.Application` → `App.Domain` ← `App.Persistence` / `App.Infrastructure`;
+  `App.Common` tem utilitários. Application não referencia EF Core nem HTTP.
+- **Nomes de ponta a ponta:** tela `x` → `js/pages/x.js` → `js/services/xService.js` → `XController` →
+  `IXService`/`XService` → `XDTO`. Service novo entra em `App.Application/DependencyInjectionConfig.cs`.
+- **Controller fina**, com `[Authorize(Policy = nameof(TipoUsuario.Usuario))]`, sem try/catch.
+- **Todo service filtra por `auth.IdUsuario`**; mensagem ao usuário = `RegraNegocioException`.
+- **Toda gravação registra auditoria** com `InsereLog`, depois que a operação deu certo.
+- **Front:** `escaparHTML` em todo texto da API, nenhum script inline, cores pelos tokens do `site.css`,
+  funcionando em 390 px e nos temas claro e escuro.
+- **Não introduza** MediatR, AutoMapper, repositório por entidade, framework de front nem async sem E/S real.
 
-### Domínio
+## Checklist de funcionalidade nova
 
-- Transferência = dois `Transacao` (saída + entrada) com o mesmo `TransferenciaId`, gravados num único
-  `InsertRange`. Fica fora dos totais de entradas/saídas, mas entra no saldo de cada conta.
-- Saldo da conta = `SaldoInicial` + receitas − despesas (agregado no banco por `ITransacaoService.AgregarSaldos`;
-  reaproveite o resultado em vez de agregar duas vezes).
-- Lançamento fixo: regras `DiaDoMes`, `DiaUtilDoMes`, `UltimoDiaUtil`, `Semanal` (`Recorrencia` +
-  `CalendarioDiasUteis` com feriados nacionais bancários). `LancamentoFixoWorker` roda no boot e a cada hora;
-  `UltimaOcorrencia` = data até onde já gerou (lançamento excluído pelo usuário não volta). Índice único
-  `(LancamentoFixoId, DataTransacao)` impede duplicar. Reativar não gera o período pausado.
-- Conta/categoria com lançamentos ou fixos não pode ser excluída (o service avisa; a FK `Restrict` garante).
+1. Domain: entidade, DTOs e interface.
+2. Persistence: `DbSet`, configuração no `OnModelCreating` e migration.
+3. Application: service (validação, filtro por usuário, transação, log) e registro na DI.
+4. Api: controller com as rotas `Listar`, `Incluir`, `Alterar/{id:int}`, `Excluir/{id:int}`.
+5. Web: service JS, página, item de menu (topnav e, no celular, bottom-nav ou "Mais") e CSS.
+6. Tests: regras, mensagens e isolamento entre usuários.
+7. README e o `indice.md` da área.
 
-## Front-end (App.Web)
+## Protocolo de captura (registrar aprendizados)
 
-- Página = `Pages/X.cshtml` (+ PageModel vazio) + `wwwroot/js/pages/x.js` na seção `Scripts`.
-  Chamada à API = função em `wwwroot/js/services/xService.js` (`Conta_Listar`, `Conta_Incluir`...) usando
-  `Get/Post/Put/Delete` do `core/requester.js`. Service JS novo entra em `Pages/Shared/_JavaScripts.cshtml`.
-- Antes de criar helper, procure em `core/functions.js` (`escaparHTML`, `formatarMoeda`, `formatarData`,
-  `mostrarAlerta`, `mostrarErroApi`, `abrirModal`/`fecharModal`, `confirmarAcao`, `definirBotaoCarregando`,
-  `criarSequenciaBuscas`...).
-- **Segurança**: todo texto vindo da API passa por `escaparHTML` antes de ir para HTML. CSP `script-src 'self'`:
-  **nenhum** script inline nem `onclick=""` — use `$(...).on(...)` no JS da página.
-- Mostrar/ocultar: `$(el).oculto(true|false)` (atributo `hidden`; funciona em SVG). Não use `.prop('hidden')`.
-- Busca disparada por filtro: use `criarSequenciaBuscas()` para descartar resposta fora de ordem.
-- Botão de gravar: `definirBotaoCarregando($botao, true, 'Salvando...')` antes do `await` (evita duplo envio).
-- Visual: tokens de cor/tema em `wwwroot/css/site.css` (mesmo CSS do Angular; `data-theme` light/dark).
-  Toda tela tem de funcionar em **390 px** sem rolagem horizontal e nos dois temas. No celular a navegação é a
-  bottom-nav (Início, Extrato, Transferir, Contas, Mais).
-- Sessão: token no cookie `NF-Token` (enviado como `Authorization: Bearer`); 401 → volta ao login.
-
-## Checklist de funcionalidade nova (ponta a ponta)
-
-1. Domain: entidade/DTOs (`XRequestDTO`, `XDTO`), interface `IXService` em `Interfaces/Application`.
-2. Persistence: `DbSet` + configuração no `OnModelCreating` (tamanhos, precisão, índices, FKs `Restrict`) e migration.
-3. Application: `XService` (validação → `RegraNegocioException`, filtro por usuário, transação se gravar mais de
-   uma coisa, `InsereLog` no fim) e registro em `DependencyInjectionConfig`.
-4. Api: `XController` fino com `[Authorize(Policy = ...)]`, rotas `Listar`, `Incluir`, `Alterar/{id:int}` (PUT),
-   `Excluir/{id:int}` (DELETE).
-5. Web: service JS, página, item de menu em `Pages/Shared/_Layout.cshtml` (topnav + menu "Mais" do celular), CSS.
-6. Tests: casos do service em `App.Tests/Services` com `Cenario`/`RepositorioFake` (incluindo isolamento entre
-   usuários e mensagens de validação).
-7. README: atualize funcionalidades/API se mudou algo visível.
-
-## Comandos
-
-```bash
-docker compose up -d                                  # PostgreSQL de dev (localhost:5432, postgres/postgres)
-dotnet tool restore
-dotnet run --project App.Api                          # https://localhost:7290 (aplica migrations)
-dotnet run --project App.Web                          # https://localhost:7280
-dotnet build NorteFinance.sln -c Release              # deve ficar sem warnings
-dotnet test App.Tests/App.Tests.csproj                # todos verdes antes de commitar
-dotnet tool run dotnet-ef migrations has-pending-model-changes --project App.Persistence --startup-project App.Api
-```
-
-## Deploy
-
-Push na `main` → GitHub Actions (`.github/workflows/deploy.yml`): testes + checagem de migrations → imagens
-`ghcr.io/enzo-allebrand/norte-finance-api|web` → deploy por SSH na VPS (`/opt/stack/apps/norte-finance`,
-`deploy/docker-compose.prod.yml`). Caddy: `/api/*` → `norte-finance-api:8080` (prefixo removido), resto →
-`norte-finance-web:8080`. Variáveis de produção no `.env` da VPS (modelo em `deploy/.env.example`).
-Depois do deploy, confira `https://financeiro.enzoallebrand.dev.br/api/health`.
-
-## Revisão de código — o que olhar
-
-- Filtro por `auth.IdUsuario` em toda consulta/alteração; `[Authorize]` em toda action nova.
-- Gravações múltiplas dentro de `ExecuteInTransaction`; nada de ler entidade e gravar muito depois (dados velhos).
-- Sem consulta dentro de laço quando dá para agregar no banco; sem agregação repetida na mesma requisição.
-- Mensagens ao usuário em português claro, via `RegraNegocioException`; erro técnico nunca vai para a tela.
-- Front: `escaparHTML`, sem script inline, responsivo em 390 px, temas claro/escuro, botão desabilitado ao gravar.
+Ao aprender ou corrigir uma regra, **proponha** registrar (mostre o texto e o destino; grave após o "ok"):
+1. Regra de um módulo → `indice.md` da área. Regra transversal → `arquitetura.md` ou `seguranca.md`.
+2. Escreva **regra viva** (Regras / Pegadinhas), sem histórico cronológico.
+3. **Preferência pessoal não entra aqui** (autor de commit, e-mail, estilo de resposta, permissões): esta skill
+   é compartilhada por quem clona o projeto. Guarde na memória local do seu assistente.

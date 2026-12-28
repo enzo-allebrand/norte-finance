@@ -114,7 +114,7 @@
         <p>Nenhum lançamento para os filtros escolhidos.</p>
     </div>
 
-    <div id="conteudo">
+    <div id="conteudoRelatorio">
         <div class="relatorio-colunas">
             <section class="relatorio-secao" aria-labelledby="tituloSaidas">
                 <h3 id="tituloSaidas">Saídas por categoria</h3>
@@ -138,7 +138,19 @@
             </div>
         </section>
 
-        <section class="relatorio-secao" aria-labelledby="tituloLancamentos">
+        <section class="relatorio-secao" id="secaoDias" aria-labelledby="tituloDias">
+            <h3 id="tituloDias">Por dia <span class="muted" id="resumoSemGastos"></span></h3>
+            <div class="tabela-wrap">
+                <table class="tabela-relatorio">
+                    <thead>
+                        <tr><th>Dia</th><th class="num">Entradas</th><th class="num">Saídas</th><th class="num">Saldo</th></tr>
+                    </thead>
+                    <tbody id="tabelaDias"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="relatorio-secao" id="secaoLancamentos" aria-labelledby="tituloLancamentos">
             <h3 id="tituloLancamentos">Lançamentos (<span id="quantidade">0</span>)</h3>
             <div class="tabela-wrap">
                 <table class="tabela-relatorio tabela-lancamentos">

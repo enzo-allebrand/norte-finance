@@ -1,5 +1,6 @@
 using App.Application.Services;
 using App.Domain.DTO;
+using App.Domain.Entities;
 using App.Domain.Enums;
 using App.Domain.Interfaces.Application;
 using App.Tests.Helpers;
@@ -17,7 +18,8 @@ public class RelatorioServiceTests
     {
         var log = Substitute.For<ILogService>();
         var transacaoService = new TransacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, MockHelper.CriarUnitOfWork(), log);
-        _service = new RelatorioService(transacaoService, _cenario.Contas, _cenario.Categorias, log);
+        var agendaService = new AgendaService(_cenario.DiasSemGasto, _cenario.Transacoes, transacaoService, Substitute.For<ILancamentoFixoService>(), log);
+        _service = new RelatorioService(transacaoService, agendaService, _cenario.Contas, _cenario.Categorias, log);
 
         var transferencia = Guid.NewGuid();
         _cenario.Lancar(1, _cenario.Corrente, _cenario.Salario, TipoTransacao.Receita, 1000m, new DateTime(2026, 1, 30));
@@ -83,5 +85,35 @@ public class RelatorioServiceTests
 
         Assert.Null(r.Conta);
         Assert.Equal(0, r.Quantidade);
+    }
+
+    [Fact]
+    public void Extrato_PorDia_IncluiOsDiasMarcadosSemGastos()
+    {
+        _cenario.DiasSemGasto.Dados.Add(new DiaSemGasto { Id = 1, Data = new DateOnly(2026, 1, 15), UsuarioId = Cenario.Usuario });
+        _cenario.DiasSemGasto.Dados.Add(new DiaSemGasto { Id = 2, Data = new DateOnly(2026, 1, 16), UsuarioId = Cenario.OutroUsuario });
+
+        var r = _service.Extrato(new TransacaoFiltroDTO
+        {
+            DataInicio = new DateOnly(2026, 1, 1),
+            DataFim = new DateOnly(2026, 1, 31),
+            SemTransferencias = true
+        }, MockHelper.Auth(), null);
+
+        Assert.Equal([new DateOnly(2026, 1, 10), new DateOnly(2026, 1, 15), new DateOnly(2026, 1, 30)], r.PorDia.Select(x => x.Data));
+        Assert.Equal(300m, r.PorDia[0].Despesas);
+        Assert.True(r.PorDia[1].SemGastos);
+        Assert.Equal(1, r.DiasSemGastos);
+    }
+
+    [Fact]
+    public void Extrato_ComFiltroDeCategoria_NaoInformaDiasSemGastos()
+    {
+        _cenario.DiasSemGasto.Dados.Add(new DiaSemGasto { Id = 1, Data = new DateOnly(2026, 1, 15), UsuarioId = Cenario.Usuario });
+
+        var r = _service.Extrato(new TransacaoFiltroDTO { CategoriaId = _cenario.Mercado.Id }, MockHelper.Auth(), null);
+
+        Assert.Equal(0, r.DiasSemGastos);
+        Assert.DoesNotContain(r.PorDia, x => x.SemGastos);
     }
 }

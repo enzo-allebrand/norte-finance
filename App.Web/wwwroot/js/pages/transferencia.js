@@ -59,9 +59,7 @@ function renderizarFormulario() {
 
     const origem = $('#contaOrigemId').val() || contasTransferencia[0].id;
     const destino = $('#contaDestinoId').val() || contasTransferencia[1].id;
-    const opcoes = contasTransferencia
-        .map(c => `<option value="${c.id}">${escaparHTML(c.descricao)} (${escaparHTML(formatarMoeda(c.saldoAtual))})</option>`)
-        .join('');
+    const opcoes = htmlOpcoesContasComSaldo(contasTransferencia);
     $('#contaOrigemId').html(opcoes).val(String(origem));
     $('#contaDestinoId').html(opcoes).val(String(destino));
 
@@ -72,7 +70,7 @@ function renderizarFormulario() {
         || (categoriasTransferencia.find(c => c.tipo === 'A' && c.descricao.toLowerCase().startsWith('transfer')) || {}).id
         || '';
     $('#categoriaId')
-        .html('<option value="">Automática</option>' + compativeis.map(c => `<option value="${c.id}">${escaparHTML(c.descricao)}</option>`).join(''))
+        .html('<option value="">Automática</option>' + htmlOpcoes(compativeis))
         .val(String(categoriaAtual));
 
     atualizarImpacto();
@@ -143,7 +141,7 @@ async function transferir() {
     try {
         const retorno = await Transacao_Transferir(payload);
         $('#valor').val('');
-        mostrarAlerta('#alertas', 'success', retorno.message || 'Transferência registrada com sucesso.', {
+        mostrarAlerta('#alertas', 'success', retorno.message, {
             texto: 'Ver extrato',
             onClick: () => { window.location.href = '/transacoes'; }
         });

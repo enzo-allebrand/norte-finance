@@ -68,11 +68,6 @@ function renderizar() {
 }
 
 function htmlFixo(f) {
-    const receita = f.tipo === 'R';
-    const icone = receita
-        ? `<span class="feed-icon feed-icon-income" aria-hidden="true">${ICONES.entrada}</span>`
-        : `<span class="feed-icon feed-icon-expense" aria-hidden="true">${ICONES.saida}</span>`;
-
     let proxima;
     if (!f.ativo) {
         proxima = '<span>Pausado</span>';
@@ -91,7 +86,7 @@ function htmlFixo(f) {
         <article class="card fixo-card${f.ativo ? '' : ' fixo-pausado'}">
             <div class="fixo-card-head">
                 <div class="fixo-card-titulo">
-                    ${icone}
+                    ${htmlIconeTransacao(f)}
                     <div>
                         <h2>${escaparHTML(f.descricao)}</h2>
                         <span class="feed-meta">${escaparHTML(f.categoriaDescricao)} · ${escaparHTML(f.contaDescricao)}</span>
@@ -99,12 +94,12 @@ function htmlFixo(f) {
                 </div>
                 <div class="row-actions">
                     <button type="button" class="row-icon-btn" data-status="${f.id}" title="${f.ativo ? 'Pausar' : 'Reativar'}" aria-label="${f.ativo ? 'Pausar' : 'Reativar'} lançamento fixo">${iconeStatus}</button>
-                    <button type="button" class="row-icon-btn" data-editar="${f.id}" title="Editar" aria-label="Editar lançamento fixo">${ICONES.editar}</button>
-                    <button type="button" class="row-icon-btn row-icon-btn-danger" data-excluir="${f.id}" title="Excluir" aria-label="Excluir lançamento fixo">${ICONES.excluir}</button>
+                    ${htmlBotaoEditar(f.id, 'lançamento fixo')}
+                    ${htmlBotaoExcluir(f.id, 'lançamento fixo')}
                 </div>
             </div>
 
-            <strong class="fixo-valor num ${receita ? 'positive' : 'negative'}">${receita ? '+' : '-'} ${formatarMoeda(f.valor)}</strong>
+            <strong class="fixo-valor num ${classeDoTipo(f.tipo)}">${valorComSinal(f.tipo, f.valor)}</strong>
 
             <div class="fixo-regra">
                 <span class="badge badge-fixo">${escaparHTML(f.regraDescricao)}</span>
@@ -139,34 +134,22 @@ function atualizarCamposRegra() {
 
 function definirTipo(tipo) {
     estadoFixos.tipo = tipo;
-    $('#modalFixo [data-tipo="D"]').toggleClass('active-expense', tipo === 'D').attr('aria-checked', String(tipo === 'D'));
-    $('#modalFixo [data-tipo="R"]').toggleClass('active-income', tipo === 'R').attr('aria-checked', String(tipo === 'R'));
+    marcarTipoNoModal('#modalFixo', tipo);
     preencherCategorias();
 }
 
 function preencherCategorias(preferida) {
-    const compativeis = estadoFixos.categorias.filter(c => c.tipo === 'A' || c.tipo === estadoFixos.tipo);
-    const atual = preferida || $('#categoriaId').val();
+    const anterior = preferida || $('#categoriaId').val();
+    const compativeis = preencherCategoriasDoTipo('#modalFixo', estadoFixos.categorias, estadoFixos.tipo, preferida);
 
-    $('#categoriaId').html(compativeis.map(c => `<option value="${c.id}">${escaparHTML(c.descricao)}</option>`).join(''));
-    if (atual && compativeis.some(c => String(c.id) === String(atual))) {
-        $('#categoriaId').val(String(atual));
-    } else if (!preferida && estadoFixos.tipo === 'R') {
-        // Sugestão: "Salário" para receita nova.
+    // Sugestão: "Salário" para receita nova.
+    const manteve = Boolean(anterior) && $('#categoriaId').val() === String(anterior);
+    if (!manteve && !preferida && estadoFixos.tipo === 'R') {
         const salario = compativeis.find(c => c.descricao.toLowerCase().startsWith('sal'));
         if (salario) {
             $('#categoriaId').val(String(salario.id));
         }
     }
-
-    const sem = compativeis.length === 0;
-    $('#categoriaId').oculto(sem);
-    $('#avisoSemCategoria').oculto(!sem);
-    $('#btnSalvar').prop('disabled', sem);
-}
-
-function hojeIso() {
-    return agoraParaInput().slice(0, 10);
 }
 
 function abrirFormulario(fixo) {
@@ -179,7 +162,7 @@ function abrirFormulario(fixo) {
     $('#tituloModalFixo').text(fixo ? 'Editar lançamento fixo' : 'Novo lançamento fixo');
     $('#btnSalvar').text(fixo ? 'Salvar' : 'Cadastrar');
 
-    $('#contaId').html(estadoFixos.contas.map(c => `<option value="${c.id}">${escaparHTML(c.descricao)}</option>`).join(''));
+    $('#contaId').html(htmlOpcoes(estadoFixos.contas));
     if (fixo) {
         $('#contaId').val(String(fixo.contaId));
     }
@@ -251,26 +234,15 @@ async function salvar() {
     }
 
     const id = estadoFixos.editandoId;
-    const $botao = $('#btnSalvar');
-    limparAlertas('#alertasModal');
-    definirModalOcupado('#modalFixo', true);
-    definirBotaoCarregando($botao, true, 'Salvando...');
-
-    try {
-        const retorno = id ? await LancamentoFixo_Alterar(id, payload) : await LancamentoFixo_Incluir(payload);
-        definirModalOcupado('#modalFixo', false);
-        fecharModal('#modalFixo');
-        mostrarAlerta('#alertas', 'success', retorno.message || 'Lançamento fixo salvo.', {
+    await salvarNoModal({
+        modal: '#modalFixo',
+        gravar: () => id ? LancamentoFixo_Alterar(id, payload) : LancamentoFixo_Incluir(payload),
+        aoSalvar: retorno => concluirAlteracao(retorno, {
             texto: 'Ver extrato',
             onClick: () => { window.location.href = '/transacoes'; }
-        });
-        await carregar(true);
-    } catch (erro) {
-        mostrarErroApi('#alertasModal', erro, 'Não foi possível salvar o lançamento fixo.');
-    } finally {
-        definirModalOcupado('#modalFixo', false);
-        definirBotaoCarregando($botao, false);
-    }
+        }),
+        erro: 'Não foi possível salvar o lançamento fixo.'
+    });
 }
 
 async function alternarStatus(fixo) {
@@ -280,8 +252,7 @@ async function alternarStatus(fixo) {
 
     try {
         const retorno = await LancamentoFixo_AlterarStatus(fixo.id, !fixo.ativo);
-        mostrarAlerta('#alertas', 'success', retorno.message);
-        await carregar(true);
+        await concluirAlteracao(retorno);
     } catch (erro) {
         mostrarErroApi('#alertas', erro, 'Não foi possível alterar o lançamento fixo.');
     }
@@ -292,18 +263,16 @@ function solicitarExclusao(fixo) {
         return;
     }
 
-    confirmarAcao({
+    confirmarExclusao({
         titulo: 'Excluir lançamento fixo',
         mensagem: `Deseja excluir "${fixo.descricao}"? Os lançamentos que ele já gerou continuam no extrato; só deixam de ser criados novos.`,
-        textoConfirmar: 'Excluir',
-        aoConfirmar: async () => {
-            try {
-                const retorno = await LancamentoFixo_Excluir(fixo.id);
-                mostrarAlerta('#alertas', 'success', retorno.message);
-                await carregar(true);
-            } catch (erro) {
-                mostrarErroApi('#alertas', erro, 'Não foi possível excluir o lançamento fixo.');
-            }
-        }
+        excluir: () => LancamentoFixo_Excluir(fixo.id),
+        aoExcluir: retorno => concluirAlteracao(retorno),
+        erro: 'Não foi possível excluir o lançamento fixo.'
     });
+}
+
+async function concluirAlteracao(retorno, acao) {
+    mostrarAlerta('#alertas', 'success', retorno.message, acao);
+    await carregar(true);
 }

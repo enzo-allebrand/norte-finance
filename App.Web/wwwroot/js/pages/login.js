@@ -47,6 +47,13 @@ function definirModo(modo) {
     (cadastro ? $('#nome') : $('#email')).trigger('focus');
 }
 
+// Só a agenda pede para voltar (guarda-sessao.js); qualquer outro valor vai para o início.
+function destinoAposLogin() {
+    const destino = lerArmazenado('norte_destino', 'sessionStorage');
+    gravarArmazenado('norte_destino', null, 'sessionStorage');
+    return /^\/agenda(\?|$)/.test(destino || '') ? destino : '/';
+}
+
 async function enviar() {
     const cadastro = modoAcesso === 'cadastro';
     const nome = $('#nome').val().trim();
@@ -76,7 +83,7 @@ async function enviar() {
         } else {
             await Login_Logar({ email, senha, manterConectado: $('#manterConectado').is(':checked') });
         }
-        window.location.replace('/');
+        window.location.replace(destinoAposLogin());
     } catch (erro) {
         definirBotaoCarregando($botao, false);
         mostrarAlerta('#alertas', 'error', extrairMensagemErro(erro, 'Não foi possível autenticar.'));

@@ -54,8 +54,8 @@ function htmlConta(c) {
                     <h2>${escaparHTML(c.descricao)}</h2>
                 </div>
                 <div class="row-actions">
-                    <button type="button" class="row-icon-btn" data-editar="${c.id}" title="Editar conta" aria-label="Editar conta">${ICONES.editar}</button>
-                    <button type="button" class="row-icon-btn row-icon-btn-danger" data-excluir="${c.id}" title="Excluir conta" aria-label="Excluir conta">${ICONES.excluir}</button>
+                    ${htmlBotaoEditar(c.id, 'conta')}
+                    ${htmlBotaoExcluir(c.id, 'conta')}
                 </div>
             </div>
 
@@ -91,24 +91,12 @@ async function salvar() {
 
     const payload = { descricao, saldoInicial: numeroOuNulo($('#saldoInicial').val()) ?? 0 };
     const id = contaEditandoId;
-    const $botao = $('#btnSalvar');
-
-    limparAlertas('#alertasModal');
-    definirModalOcupado('#modalConta', true);
-    definirBotaoCarregando($botao, true, 'Salvando...');
-
-    try {
-        const retorno = id ? await Conta_Alterar(id, payload) : await Conta_Incluir(payload);
-        definirModalOcupado('#modalConta', false);
-        fecharModal('#modalConta');
-        mostrarAlerta('#alertas', 'success', retorno.message || 'Conta salva com sucesso.');
-        await carregarContas(true);
-    } catch (erro) {
-        mostrarErroApi('#alertasModal', erro, 'Não foi possível salvar a conta.');
-    } finally {
-        definirModalOcupado('#modalConta', false);
-        definirBotaoCarregando($botao, false);
-    }
+    await salvarNoModal({
+        modal: '#modalConta',
+        gravar: () => id ? Conta_Alterar(id, payload) : Conta_Incluir(payload),
+        aoSalvar: concluirAlteracao,
+        erro: 'Não foi possível salvar a conta.'
+    });
 }
 
 function solicitarExclusao(conta) {
@@ -116,18 +104,16 @@ function solicitarExclusao(conta) {
         return;
     }
 
-    confirmarAcao({
+    confirmarExclusao({
         titulo: 'Excluir conta',
         mensagem: `Deseja excluir a conta "${conta.descricao}"? Contas que possuem lançamentos vinculados não podem ser removidas.`,
-        textoConfirmar: 'Excluir',
-        aoConfirmar: async () => {
-            try {
-                const retorno = await Conta_Excluir(conta.id);
-                mostrarAlerta('#alertas', 'success', retorno.message || 'Conta excluída com sucesso.');
-                await carregarContas(true);
-            } catch (erro) {
-                mostrarErroApi('#alertas', erro, 'Não foi possível excluir a conta.');
-            }
-        }
+        excluir: () => Conta_Excluir(conta.id),
+        aoExcluir: concluirAlteracao,
+        erro: 'Não foi possível excluir a conta.'
     });
+}
+
+async function concluirAlteracao(retorno) {
+    mostrarAlerta('#alertas', 'success', retorno.message);
+    await carregarContas(true);
 }

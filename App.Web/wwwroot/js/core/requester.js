@@ -77,6 +77,18 @@ function ResolveUrl(url) {
     return /^https?:\/\//.test(url) ? url : GetApiAddress() + url;
 }
 
+// Objeto de filtros -> "?a=1&b=2" (ou ""). Vazio, null e false são omitidos.
+function montarQueryString(filtro) {
+    const params = new URLSearchParams();
+    Object.entries(filtro || {}).forEach(([chave, valor]) => {
+        if (valor !== null && valor !== undefined && valor !== false && String(valor).trim() !== '') {
+            params.append(chave, String(valor).trim());
+        }
+    });
+    const query = params.toString();
+    return query ? '?' + query : '';
+}
+
 // Dados do RetornoApi (ou a própria resposta, se não vier no envelope).
 function extrairDadosRetorno(response) {
     if (response && typeof response === 'object' && 'status' in response) {

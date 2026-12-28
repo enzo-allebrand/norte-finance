@@ -1,8 +1,9 @@
 // Tela inicial: saldo total, entradas/saídas, contas e últimas movimentações.
 const CHAVE_OCULTAR_VALORES = 'norte_hide_values';
+const VALOR_OCULTO = 'R$ •••••';
 
 let resumoAtual = null;
-let ocultarValores = lerPreferenciaOcultar();
+let ocultarValores = lerArmazenado(CHAVE_OCULTAR_VALORES) === '1';
 
 $(function () {
     $('#btnOcultarValores').on('click', alternarOcultarValores);
@@ -32,7 +33,7 @@ async function carregarResumo() {
 }
 
 function valorVisivel(valor) {
-    return ocultarValores ? 'R$ •••••' : formatarMoeda(valor);
+    return ocultarValores ? VALOR_OCULTO : formatarMoeda(valor);
 }
 
 function renderizarResumo() {
@@ -75,32 +76,18 @@ function htmlConta(conta) {
 }
 
 function htmlMovimentacao(t) {
-    const receita = t.tipo === 'R';
-    const classeValor = ocultarValores ? '' : (receita ? ' positive' : ' negative');
-    const valor = ocultarValores ? 'R$ •••••' : `${receita ? '+' : '-'} ${formatarMoeda(t.valor)}`;
-
-    return `
-        <div class="feed-row">
-            <div class="feed-left">
-                ${htmlIconeTransacao(t)}
-                <div class="feed-body">
-                    <div class="feed-title-line">
-                        <span class="feed-title">${escaparHTML(t.descricao)}</span>
-                    </div>
-                    <span class="feed-meta">${escaparHTML(t.categoriaDescricao)} · ${escaparHTML(t.contaDescricao)} · ${formatarDiaMes(t.dataTransacao)}</span>
-                </div>
-            </div>
-            <div class="feed-right">
-                <span class="feed-amount num${classeValor}">${escaparHTML(valor)}</span>
-            </div>
-        </div>`;
+    return htmlLinhaFeed({
+        icone: htmlIconeTransacao(t),
+        titulo: t.descricao,
+        meta: `${t.categoriaDescricao} · ${t.contaDescricao} · ${formatarDiaMes(t.dataTransacao)}`,
+        valor: ocultarValores ? VALOR_OCULTO : valorComSinal(t.tipo, t.valor),
+        classeValor: ocultarValores ? '' : classeDoTipo(t.tipo)
+    });
 }
 
 function alternarOcultarValores() {
     ocultarValores = !ocultarValores;
-    try {
-        localStorage.setItem(CHAVE_OCULTAR_VALORES, ocultarValores ? '1' : '0');
-    } catch (e) { /* armazenamento bloqueado */ }
+    gravarArmazenado(CHAVE_OCULTAR_VALORES, ocultarValores ? '1' : '0');
     atualizarBotaoOcultar();
     renderizarResumo();
 }
@@ -112,10 +99,3 @@ function atualizarBotaoOcultar() {
     $('#btnOcultarValores .icone-olho-fechado').oculto(!ocultarValores);
 }
 
-function lerPreferenciaOcultar() {
-    try {
-        return localStorage.getItem(CHAVE_OCULTAR_VALORES) === '1';
-    } catch (e) {
-        return false;
-    }
-}

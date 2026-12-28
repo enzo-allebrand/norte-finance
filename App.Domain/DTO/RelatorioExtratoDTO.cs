@@ -25,6 +25,12 @@ public class RelatorioExtratoDTO
     // Entradas e saídas por mês (aaaa-mm), do mais antigo para o mais recente.
     public List<RelatorioMesDTO> PorMes { get; set; } = [];
 
+    // Entradas e saídas por dia, mais os dias marcados como "Não tive gastos", do mais antigo para o mais recente.
+    public List<RelatorioDiaDTO> PorDia { get; set; } = [];
+
+    // Só em relatório do dia inteiro: com filtro de conta, categoria, tipo ou busca fica zero.
+    public int DiasSemGastos { get; set; }
+
     public List<TransacaoDTO> Lancamentos { get; set; } = [];
 }
 
@@ -47,4 +53,13 @@ public class RelatorioMesDTO
     public decimal Receitas { get; set; }
     public decimal Despesas { get; set; }
     public decimal Saldo { get; set; }
+}
+
+public class RelatorioDiaDTO
+{
+    public DateOnly Data { get; set; }
+    public decimal Receitas { get; set; }
+    public decimal Despesas { get; set; }
+    public decimal Saldo { get; set; }
+    public bool SemGastos { get; set; }
 }

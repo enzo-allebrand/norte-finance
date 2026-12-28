@@ -74,32 +74,20 @@ function renderizar() {
 
 function htmlCategoria(cat) {
     const classeIcone = cat.tipo === 'R' ? 'feed-icon-income' : (cat.tipo === 'D' ? 'feed-icon-expense' : 'feed-icon-neutral');
-    const editando = categoriaEditandoId === cat.id;
 
-    return `
-        <div class="feed-row${editando ? ' feed-row-editing' : ''}">
-            <div class="feed-left">
-                <span class="feed-icon ${classeIcone}" aria-hidden="true">${ICONES.categoria}</span>
-                <div class="feed-body">
-                    <a href="/transacoes?categoriaId=${encodeURIComponent(cat.id)}" class="feed-title">${escaparHTML(cat.descricao)}</a>
-                    <span class="feed-meta">${rotuloTipo(cat.tipo)}</span>
-                </div>
-            </div>
-            <div class="feed-right">
-                <div class="row-actions">
-                    <button type="button" class="row-icon-btn" data-editar="${cat.id}" title="Editar categoria" aria-label="Editar categoria">${ICONES.editar}</button>
-                    <button type="button" class="row-icon-btn row-icon-btn-danger" data-excluir="${cat.id}" title="Excluir categoria" aria-label="Excluir categoria">${ICONES.excluir}</button>
-                </div>
-            </div>
-        </div>`;
+    return htmlLinhaFeed({
+        classe: categoriaEditandoId === cat.id ? 'feed-row-editing' : '',
+        icone: `<span class="feed-icon ${classeIcone}" aria-hidden="true">${ICONES.categoria}</span>`,
+        titulo: cat.descricao,
+        href: `/transacoes?categoriaId=${encodeURIComponent(cat.id)}`,
+        meta: rotuloTipo(cat.tipo),
+        acoes: htmlBotaoEditar(cat.id, 'categoria') + htmlBotaoExcluir(cat.id, 'categoria')
+    });
 }
 
 function definirTipoFormulario(tipo) {
     tipoFormulario = tipo;
-    const $botoes = $('#modalCategoria [data-tipo]');
-    $botoes.removeClass('active active-income active-expense').attr('aria-checked', 'false');
-    const $selecionado = $botoes.filter(`[data-tipo="${tipo}"]`).attr('aria-checked', 'true');
-    $selecionado.addClass(tipo === 'R' ? 'active-income' : (tipo === 'D' ? 'active-expense' : 'active'));
+    marcarTipoNoModal('#modalCategoria', tipo);
 }
 
 function abrirFormulario(categoria) {
@@ -122,24 +110,12 @@ async function salvar() {
 
     const payload = { descricao, tipo: tipoFormulario };
     const id = categoriaEditandoId;
-    const $botao = $('#btnSalvar');
-
-    limparAlertas('#alertasModal');
-    definirModalOcupado('#modalCategoria', true);
-    definirBotaoCarregando($botao, true, 'Salvando...');
-
-    try {
-        const retorno = id ? await Categoria_Alterar(id, payload) : await Categoria_Incluir(payload);
-        definirModalOcupado('#modalCategoria', false);
-        fecharModal('#modalCategoria');
-        mostrarAlerta('#alertas', 'success', retorno.message || 'Categoria salva com sucesso.');
-        await carregarCategorias(true);
-    } catch (erro) {
-        mostrarErroApi('#alertasModal', erro, 'Não foi possível salvar a categoria.');
-    } finally {
-        definirModalOcupado('#modalCategoria', false);
-        definirBotaoCarregando($botao, false);
-    }
+    await salvarNoModal({
+        modal: '#modalCategoria',
+        gravar: () => id ? Categoria_Alterar(id, payload) : Categoria_Incluir(payload),
+        aoSalvar: concluirAlteracao,
+        erro: 'Não foi possível salvar a categoria.'
+    });
 }
 
 function solicitarExclusao(categoria) {
@@ -147,18 +123,16 @@ function solicitarExclusao(categoria) {
         return;
     }
 
-    confirmarAcao({
+    confirmarExclusao({
         titulo: 'Excluir categoria',
         mensagem: `Deseja excluir a categoria "${categoria.descricao}"? Categorias vinculadas a lançamentos não podem ser removidas.`,
-        textoConfirmar: 'Excluir',
-        aoConfirmar: async () => {
-            try {
-                const retorno = await Categoria_Excluir(categoria.id);
-                mostrarAlerta('#alertas', 'success', retorno.message || 'Categoria excluída com sucesso.');
-                await carregarCategorias(true);
-            } catch (erro) {
-                mostrarErroApi('#alertas', erro, 'Não foi possível excluir a categoria.');
-            }
-        }
+        excluir: () => Categoria_Excluir(categoria.id),
+        aoExcluir: concluirAlteracao,
+        erro: 'Não foi possível excluir a categoria.'
     });
+}
+
+async function concluirAlteracao(retorno) {
+    mostrarAlerta('#alertas', 'success', retorno.message);
+    await carregarCategorias(true);
 }

@@ -1,13 +1,6 @@
 // filtro: { contaId, categoriaId, tipo ("R"/"D"), dataInicio, dataFim ("aaaa-mm-dd"), busca }. Vazios são omitidos.
 async function Transacao_Listar(filtro) {
-    const params = new URLSearchParams();
-    Object.entries(filtro || {}).forEach(([chave, valor]) => {
-        if (valor !== null && valor !== undefined && String(valor).trim() !== '') {
-            params.append(chave, String(valor).trim());
-        }
-    });
-    const query = params.toString();
-    return extrairDadosRetorno(await Get('Transacao/Listar' + (query ? '?' + query : '')));
+    return extrairDadosRetorno(await Get('Transacao/Listar' + montarQueryString(filtro)));
 }
 
 async function Transacao_Incluir(payload) {

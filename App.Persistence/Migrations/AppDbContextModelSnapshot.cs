@@ -80,6 +80,70 @@ namespace App.Persistence.Migrations
                     b.ToTable("Conta");
                 });
 
+            modelBuilder.Entity("App.Domain.Entities.DiaSemGasto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("Data")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("DataCriacao")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "Data")
+                        .IsUnique();
+
+                    b.ToTable("DiaSemGasto");
+                });
+
+            modelBuilder.Entity("App.Domain.Entities.InscricaoPush", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Auth")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("DataCriacao")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("P256dh")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Endpoint")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("InscricaoPush");
+                });
+
             modelBuilder.Entity("App.Domain.Entities.LancamentoFixo", b =>
                 {
                     b.Property<int>("Id")
@@ -149,6 +213,40 @@ namespace App.Persistence.Migrations
                     b.HasIndex("UsuarioId");
 
                     b.ToTable("LancamentoFixo");
+                });
+
+            modelBuilder.Entity("App.Domain.Entities.LembreteConfiguracao", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean");
+
+                    b.Property<TimeOnly>("Horario")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<DateOnly?>("UltimoEnvio")
+                        .HasColumnType("date");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Versao")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique();
+
+                    b.ToTable("LembreteConfiguracao");
                 });
 
             modelBuilder.Entity("App.Domain.Entities.LogErro", b =>
@@ -363,6 +461,28 @@ namespace App.Persistence.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("App.Domain.Entities.DiaSemGasto", b =>
+                {
+                    b.HasOne("App.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("App.Domain.Entities.InscricaoPush", b =>
+                {
+                    b.HasOne("App.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("App.Domain.Entities.LancamentoFixo", b =>
                 {
                     b.HasOne("App.Domain.Entities.Categoria", "Categoria")
@@ -386,6 +506,17 @@ namespace App.Persistence.Migrations
                     b.Navigation("Categoria");
 
                     b.Navigation("Conta");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("App.Domain.Entities.LembreteConfiguracao", b =>
+                {
+                    b.HasOne("App.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Usuario");
                 });
