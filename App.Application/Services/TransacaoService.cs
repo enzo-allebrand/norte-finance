@@ -393,8 +393,17 @@ public class TransacaoService : ITransacaoService
         var amanha = DateTime.Today.AddDays(1);
         return _transacaoRepository
             .Query(x => x.UsuarioId == usuarioId)
-            .GroupBy(x => new { x.ContaId, x.Tipo, Transferencia = x.TransferenciaId != null, Futuro = x.DataTransacao >= amanha })
-            .Select(g => new SaldoAgregadoDTO(g.Key.ContaId, g.Key.Tipo, g.Key.Transferencia, g.Sum(x => x.Valor), g.Key.Futuro))
+            .Join(_contaRepository.Query(x => x.UsuarioId == usuarioId), x => x.ContaId, x => x.Id, (x, conta) => new
+            {
+                x.ContaId,
+                x.Tipo,
+                x.Valor,
+                Transferencia = x.TransferenciaId != null,
+                Futuro = x.DataTransacao >= amanha,
+                AntesDoSaldo = conta.SaldoDesde != null && DateOnly.FromDateTime(x.DataTransacao) < conta.SaldoDesde
+            })
+            .GroupBy(x => new { x.ContaId, x.Tipo, x.Transferencia, x.Futuro, x.AntesDoSaldo })
+            .Select(g => new SaldoAgregadoDTO(g.Key.ContaId, g.Key.Tipo, g.Key.Transferencia, g.Sum(x => x.Valor), g.Key.Futuro, g.Key.AntesDoSaldo))
             .ToList();
     }
 

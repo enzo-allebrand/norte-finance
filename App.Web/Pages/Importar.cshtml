@@ -10,8 +10,7 @@
     </div>
 </div>
 
-<p class="intro-texto">No aplicativo ou site do banco, exporte o extrato em <strong>OFX</strong> (preferível) ou CSV e escolha o arquivo aqui.
-    Nada é gravado antes de você conferir. O arquivo não fica guardado.</p>
+<p class="intro-texto">Escolha o banco e o arquivo do extrato. Nada é gravado antes de você conferir. O arquivo não fica guardado.</p>
 
 <div id="alertas"></div>
 
@@ -22,10 +21,15 @@
             <select id="contaId" required></select>
         </label>
         <label class="field">
-            <span>Arquivo</span>
-            <input type="file" id="arquivo" accept=".ofx,.csv,.txt" required />
+            <span>Banco</span>
+            <select id="banco" required></select>
         </label>
     </div>
+    <label class="field">
+        <span>Arquivo</span>
+        <input type="file" id="arquivo" accept=".ofx,.csv,.txt" required />
+        <span class="field-hint" id="instrucaoBanco"></span>
+    </label>
     <div class="form-actions">
         <button type="submit" class="btn btn-primary" id="btnAnalisar" disabled>Conferir</button>
     </div>
@@ -36,6 +40,7 @@
         <h2 class="section-label" id="resumoRevisao"></h2>
         <button type="button" class="link-action link-botao" id="btnInverter">Inverter entradas e saídas</button>
     </div>
+    <p class="muted" id="avisoSaldo" hidden></p>
     <p class="muted" id="avisoDuplicados" hidden>Os que parecem repetidos vêm desmarcados.</p>
 
     <div class="card card-flush">

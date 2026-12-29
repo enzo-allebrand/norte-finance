@@ -29,6 +29,7 @@ function configurarFormLancamento({ aoSalvar, aoFechar }) {
     });
     $('#categoriaId').on('change', () => { formLancamento.categoriaEscolhida = true; });
     $('#valor, #parcelas').on('input', atualizarParcelas);
+    $('#dataTransacao').on('change', atualizarAvisoSaldo);
     $('#descricao').on('input', aplicarSugestao);
     $('#btnSalvarOutro').on('click', () => salvarLancamento(true));
     // Depois do primeiro "adicionar outro", Enter repete a ação em vez de fechar o formulário.
@@ -74,7 +75,7 @@ function htmlLinhaLancamento(t, quando) {
         etiquetas: (t.transferenciaId ? '<span class="badge badge-transfer">Transferência</span>' : '')
             + (t.lancamentoFixoId ? '<span class="badge badge-fixo" title="Gerado por um lançamento fixo">Fixo</span>' : '')
             + htmlEtiquetaParcela(t),
-        meta: `${t.categoriaDescricao} · ${t.contaDescricao} · ${quando}`,
+        meta: `${quando} · ${t.categoriaDescricao} · ${t.contaDescricao}`,
         valor: valorComSinal(t.tipo, t.valor),
         classeValor: classeDoTipo(t.tipo),
         // Transferência não pode ser editada.
@@ -92,9 +93,19 @@ function alterarTipoLancamento(tipo, categoriaPreferida) {
     atualizarParcelas();
 }
 
+function contaDoLancamento() {
+    return formLancamento.contas.find(c => String(c.id) === $('#contaId').val());
+}
+
+function atualizarAvisoSaldo() {
+    const texto = textoAntesDoSaldo(contaDoLancamento(), $('#dataTransacao').val());
+    $('#avisoSaldo').text(texto).oculto(!texto);
+}
+
 // Parcelas só em despesa nova no cartão.
 function atualizarParcelas() {
-    const conta = formLancamento.contas.find(c => String(c.id) === $('#contaId').val());
+    const conta = contaDoLancamento();
+    atualizarAvisoSaldo();
     const permite = Boolean(conta && conta.cartao) && formLancamento.tipo === 'D' && !formLancamento.editandoId;
     $('#campoParcelas').oculto(!permite);
 
@@ -194,12 +205,11 @@ async function salvarLancamento(adicionarOutro) {
         return;
     }
 
-    const data = $('#dataTransacao').val();
     const payload = {
         descricao,
         valor,
         tipo: formLancamento.tipo,
-        dataTransacao: dataHoraInputParaApi(data && `${data}T${$('#horaTransacao').val() || '00:00'}`),
+        dataTransacao: dataHoraParaApi($('#dataTransacao').val(), $('#horaTransacao').val()),
         contaId,
         categoriaId,
         parcelas: $('#campoParcelas').prop('hidden') ? null : numeroOuNulo($('#parcelas').val())

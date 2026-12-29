@@ -63,6 +63,7 @@ O worker só agenda e cria o scope; a regra fica no service e recebe a data/hora
   | Arquivo | O que tem |
   |---------|-----------|
   | `functions.js` | moeda, datas (`hojeIso`, `dataParaIso`, `dataIsoValida`, `NOMES_MESES`), alertas, modal, `criarSequenciaBuscas`, `htmlLinhaFeed`, `htmlEtiquetaVencimento`, `htmlBarraLimite`, `htmlBotaoEditar`/`Excluir`, `valorComSinal`, `lerArmazenado`/`gravarArmazenado` |
+  | `datas.js` | troca todo `<input type="date">` por um campo em dd/mm/aaaa (o nativo segue o idioma do navegador); as páginas seguem usando `.val()` em aaaa-mm-dd e o `change`. `datasValidas(raiz)` antes de gravar (o `salvarNoModal` já chama). Não use `datetime-local`: data e hora em campos separados |
   | `formularios.js` | `htmlOpcoes`, `marcarTipoNoModal`, `preencherCategoriasDoTipo`, `contasSemCartao`, `salvarNoModal`, `confirmarExclusao` |
   | `lancamentos.js` | formulário e linha de lançamento, parcelas, sugestões |
   | `graficos.js` | `desenharGrafico` |

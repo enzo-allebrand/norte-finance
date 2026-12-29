@@ -51,7 +51,15 @@ public class PainelService : IPainelService
             .AsEnumerable()
             .Select(x => new { Mes = new DateOnly(x.Year, x.Month, 1), x.Tipo, x.Transferencia, x.Total })
             .ToList();
-        var saldoInicial = _contaRepository.Query(x => x.UsuarioId == auth.IdUsuario).Sum(x => x.SaldoInicial);
+        // O que é anterior a SaldoDesde já está no saldo inicial: descontado aqui, o saldo de hoje bate com o das contas e o
+        // dos meses antigos é reconstruído de trás para frente.
+        var saldoInicial = _contaRepository.Query(x => x.UsuarioId == auth.IdUsuario).Sum(x => x.SaldoInicial)
+                           - _transacaoRepository
+                               .Query(x => x.UsuarioId == auth.IdUsuario && x.DataTransacao < ate)
+                               .Join(_contaRepository.Query(x => x.UsuarioId == auth.IdUsuario && x.SaldoDesde != null), x => x.ContaId, x => x.Id,
+                                   (x, conta) => new { x.Tipo, x.Valor, x.DataTransacao, conta.SaldoDesde })
+                               .Where(x => DateOnly.FromDateTime(x.DataTransacao) < x.SaldoDesde)
+                               .Sum(x => x.Tipo == TipoTransacao.Receita ? x.Valor : -x.Valor);
 
         var linhas = Enumerable.Range(0, meses).Select(inicio.AddMonths).Select(mes =>
         {

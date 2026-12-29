@@ -1,3 +1,4 @@
+using App.Application.Extratos;
 using App.Common;
 using App.Domain.DTO;
 using App.Domain.DTO.Auth;
@@ -20,6 +21,7 @@ public class ImportacaoService : IImportacaoService
     private readonly IRepositoryBase<Conta> _contaRepository;
     private readonly IRepositoryBase<Categoria> _categoriaRepository;
     private readonly ITransacaoService _transacaoService;
+    private readonly IReadOnlyList<ILeitorExtrato> _leitores;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogService _logService;
 
@@ -28,6 +30,7 @@ public class ImportacaoService : IImportacaoService
         IRepositoryBase<Conta> contaRepository,
         IRepositoryBase<Categoria> categoriaRepository,
         ITransacaoService transacaoService,
+        IEnumerable<ILeitorExtrato> leitores,
         IUnitOfWork unitOfWork,
         ILogService logService)
     {
@@ -35,9 +38,17 @@ public class ImportacaoService : IImportacaoService
         _contaRepository = contaRepository;
         _categoriaRepository = categoriaRepository;
         _transacaoService = transacaoService;
+        _leitores = leitores.ToList();
         _unitOfWork = unitOfWork;
         _logService = logService;
     }
+
+    public List<BancoExtratoDTO> ListarBancos()
+        => _leitores
+            .OrderByDescending(x => x.Banco == BancoExtrato.Outro)
+            .ThenBy(x => x.Nome)
+            .Select(x => new BancoExtratoDTO { Id = x.Banco, Nome = x.Nome, Instrucao = x.Instrucao })
+            .ToList();
 
     public ImportacaoAnaliseDTO Analisar(AnalisarImportacaoRequestDTO request, AuthData auth)
     {
@@ -52,7 +63,9 @@ public class ImportacaoService : IImportacaoService
             throw new RegraNegocioException("Arquivo grande demais. Exporte um período menor.");
         }
 
-        var analise = LeitorExtrato.Ler(request.Conteudo);
+        var leitor = _leitores.FirstOrDefault(x => x.Banco == request.Banco)
+                     ?? throw new RegraNegocioException("Escolha o banco do extrato.");
+        var analise = leitor.Ler(request.Conteudo);
         if (analise.Itens.Count == 0)
         {
             throw new RegraNegocioException("Nenhuma movimentação encontrada no arquivo.");
@@ -64,7 +77,7 @@ public class ImportacaoService : IImportacaoService
         }
 
         // CSV de cartão costuma trazer a compra como valor positivo.
-        if (conta.Tipo == TipoConta.Cartao && analise.Formato == "CSV"
+        if (conta.Tipo == TipoConta.Cartao && analise.Formato == LeitorExtratoPadrao.FormatoCsv
                                            && analise.Itens.Count(x => x.Tipo == "R") > analise.Itens.Count / 2)
         {
             analise.Itens.ForEach(x => x.Tipo = x.Tipo == "R" ? "D" : "R");
@@ -124,7 +137,7 @@ public class ImportacaoService : IImportacaoService
                     Descricao = descricao,
                     Valor = TransacaoService.ValidarValor(x.Valor),
                     Tipo = tipo,
-                    DataTransacao = x.Data.ToDateTime(new TimeOnly(12, 0)),
+                    DataTransacao = x.Data.ToDateTime(x.Hora ?? new TimeOnly(12, 0)),
                     ContaId = conta.Id,
                     CategoriaId = x.TransferenciaContaId is null ? x.CategoriaId!.Value : 0,
                     TransferenciaId = x.TransferenciaContaId is null ? null : Guid.NewGuid(),
@@ -181,11 +194,11 @@ public class ImportacaoService : IImportacaoService
     private void SugerirCategorias(List<ImportacaoItemDTO> itens, AuthData auth)
     {
         var usadas = _transacaoService.Sugestoes(auth)
-            .GroupBy(x => (x.Tipo, LeitorExtrato.Normalizar(x.Descricao)))
+            .GroupBy(x => (x.Tipo, LeituraExtrato.Normalizar(x.Descricao)))
             .ToDictionary(g => g.Key, g => g.First().CategoriaId);
         foreach (var item in itens)
         {
-            item.CategoriaId = usadas.TryGetValue((item.Tipo, LeitorExtrato.Normalizar(item.Descricao)), out var categoria) ? categoria : null;
+            item.CategoriaId = usadas.TryGetValue((item.Tipo, LeituraExtrato.Normalizar(item.Descricao)), out var categoria) ? categoria : null;
         }
     }
 
@@ -237,7 +250,7 @@ public class ImportacaoService : IImportacaoService
     }
 
     private static bool MesmaDescricao(string a, string b)
-        => LeitorExtrato.Normalizar(a) == LeitorExtrato.Normalizar(b);
+        => LeituraExtrato.Normalizar(a) == LeituraExtrato.Normalizar(b);
 
     // Só o identificador não basta: há banco que recomeça a numeração a cada extrato.
     private static bool MesmoMovimento(Transacao x, ImportacaoItemDTO item)

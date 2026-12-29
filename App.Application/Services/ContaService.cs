@@ -51,6 +51,7 @@ public class ContaService : IContaService
             Descricao = ValidarDescricao(request.Descricao),
             // O que já se deve no cartão entra como despesa, para cair na fatura certa.
             SaldoInicial = request.Cartao ? 0m : ValidarSaldo(request.SaldoInicial ?? 0m),
+            SaldoDesde = request.Cartao ? null : ValidarSaldoDesde(request.SaldoDesde),
             Tipo = request.Cartao ? TipoConta.Cartao : TipoConta.Conta,
             UsuarioId = auth.IdUsuario,
             DataCriacao = DateTime.Now
@@ -74,6 +75,7 @@ public class ContaService : IContaService
         if (request.SaldoInicial.HasValue && conta.Tipo != TipoConta.Cartao)
         {
             conta.SaldoInicial = ValidarSaldo(request.SaldoInicial.Value);
+            conta.SaldoDesde = ValidarSaldoDesde(request.SaldoDesde);
         }
 
         _contaRepository.Update(conta);
@@ -103,11 +105,11 @@ public class ContaService : IContaService
             antes: JsonLog.Serializar(Resumo(conta)));
     }
 
-    // Saldo atual = inicial + receitas - despesas da conta até hoje (transferências incluídas). No cartão entram também
+    // Saldo atual = inicial + receitas - despesas da conta, de SaldoDesde até hoje (transferências incluídas). No cartão entram também
     // as próximas parcelas: a compra inteira já ocupa o limite.
     public static ContaSaldoDTO MontarSaldo(Conta conta, IEnumerable<SaldoAgregadoDTO> agregados)
     {
-        var daConta = agregados.Where(x => x.ContaId == conta.Id && (!x.Futuro || conta.Tipo == TipoConta.Cartao)).ToList();
+        var daConta = agregados.Where(x => x.ContaId == conta.Id && !x.AntesDoSaldo && (!x.Futuro || conta.Tipo == TipoConta.Cartao)).ToList();
         var receitas = daConta.Where(x => x.Tipo == TipoTransacao.Receita).Sum(x => x.Total);
         var despesas = daConta.Where(x => x.Tipo == TipoTransacao.Despesa).Sum(x => x.Total);
         var saldo = conta.SaldoInicial + receitas - despesas;
@@ -117,6 +119,7 @@ public class ContaService : IContaService
             Id = conta.Id,
             Descricao = conta.Descricao,
             SaldoInicial = conta.SaldoInicial,
+            SaldoDesde = conta.SaldoDesde,
             TotalReceitas = receitas,
             TotalDespesas = despesas,
             SaldoAtual = saldo,
@@ -134,7 +137,7 @@ public class ContaService : IContaService
            ?? throw new RegraNegocioException(MensagemNaoEncontrada);
 
     private static object Resumo(Conta conta)
-        => new { conta.Id, conta.Descricao, conta.SaldoInicial, Tipo = conta.Tipo.ToString(), conta.Limite, conta.DiaFechamento, conta.DiaVencimento };
+        => new { conta.Id, conta.Descricao, conta.SaldoInicial, conta.SaldoDesde, Tipo = conta.Tipo.ToString(), conta.Limite, conta.DiaFechamento, conta.DiaVencimento };
 
     private static void AplicarCartao(Conta conta, ContaRequestDTO request)
     {
@@ -178,6 +181,12 @@ public class ContaService : IContaService
 
         return texto;
     }
+
+    // Um dia de folga: a data vem do relógio de quem usa.
+    private static DateOnly? ValidarSaldoDesde(DateOnly? data)
+        => data is null || (data.Value.Year >= 1900 && data <= DateOnly.FromDateTime(DateTime.Today).AddDays(1))
+            ? data
+            : throw new RegraNegocioException("A data do saldo não pode ser futura.");
 
     private static decimal ValidarSaldo(decimal saldo)
     {

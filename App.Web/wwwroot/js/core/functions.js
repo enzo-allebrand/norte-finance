@@ -38,12 +38,6 @@ function _partesDataHora(iso) {
     return m ? { ano: m[1], mes: m[2], dia: m[3], hora: m[4] || '00', minuto: m[5] || '00' } : null;
 }
 
-// "dd/mm"
-function formatarDiaMes(iso) {
-    const p = _partesDataHora(iso);
-    return p ? `${p.dia}/${p.mes}` : '';
-}
-
 // "dd/mm/aaaa hh:mm"
 function formatarDataHora(iso) {
     const p = _partesDataHora(iso);
@@ -61,7 +55,7 @@ function _isoLocal(data) {
     return new Date(data.getTime() - data.getTimezoneOffset() * 60000).toISOString();
 }
 
-// Valor para <input type="datetime-local"> com o horário atual.
+// "aaaa-mm-ddThh:mm" com o horário atual (data e hora ficam em campos separados).
 function agoraParaInput() {
     return _isoLocal(new Date()).slice(0, 16);
 }
@@ -113,9 +107,9 @@ function dataIsoValida(texto) {
         && data.getUTCFullYear() >= 1900 && data.getUTCFullYear() <= 2100;
 }
 
-// <input type="datetime-local"> ("aaaa-mm-ddThh:mm") -> API ("aaaa-mm-ddThh:mm:ss"); vazio = undefined (agora).
-function dataHoraInputParaApi(valor) {
-    return valor ? `${valor}:00`.slice(0, 19) : undefined;
+// Campos de data ("aaaa-mm-dd") e hora ("hh:mm") -> API ("aaaa-mm-ddThh:mm:ss"); sem data = undefined (agora).
+function dataHoraParaApi(data, hora) {
+    return data ? `${data}T${hora || '00:00'}:00`.slice(0, 19) : undefined;
 }
 
 // 82.5 -> "82,5%"
@@ -154,6 +148,7 @@ function obterParametroUrl(nome) {
 
 const ICONES = Object.freeze({
     fechar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>',
+    calendario: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><line x1="3" y1="10" x2="21" y2="10" /><line x1="8" y1="3" x2="8" y2="7" /><line x1="16" y1="3" x2="16" y2="7" /></svg>',
     transferencia: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3l4 4-4 4" /><path d="M3 7h18" /><path d="M7 21l-4-4 4-4" /><path d="M21 17H3" /></svg>',
     entrada: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><line x1="7" y1="17" x2="17" y2="7" /><polyline points="7 7 17 7 17 17" /></svg>',
     saida: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><line x1="7" y1="7" x2="17" y2="17" /><polyline points="17 7 17 17 7 17" /></svg>',

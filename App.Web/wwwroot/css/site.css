@@ -1053,6 +1053,48 @@ a.feed-title:hover {
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
+/* Data em dd/mm/aaaa (js/core/datas.js): texto na frente, campo original invisível por baixo (ancora o calendário). */
+.campo-data {
+  position: relative;
+  display: block;
+}
+
+.field .campo-data > input[type='text'] {
+  padding-right: 2.6rem;
+}
+
+.field .campo-data > input[aria-invalid='true'] {
+  border-color: var(--negative);
+}
+
+.field .campo-data-original {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.campo-data-botao {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.campo-data-botao svg {
+  width: 17px;
+  height: 17px;
+}
+
 .input-amount {
   font-size: 1.15rem !important;
   font-weight: 600;
@@ -1586,7 +1628,12 @@ a.feed-title:hover {
 
   .accounts-strip,
   .accounts-manage-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Data, categoria e conta não cabem numa linha: quebra em vez de cortar. */
+  .feed-meta {
+    white-space: normal;
   }
 
   .feed-row {
@@ -2864,6 +2911,10 @@ a.user-pill {
   padding: 0.5rem 0.8rem;
 }
 
+#revisao > .muted {
+  margin-bottom: 0.6rem;
+}
+
 .importar-todos {
   padding: 0.8rem 1.1rem;
   width: 100%;
@@ -2904,6 +2955,7 @@ a.user-pill {
 
 .importar-dados .feed-meta {
   display: block;
+  white-space: normal;
   margin-top: 0.25rem;
 }
 

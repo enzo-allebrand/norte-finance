@@ -1,10 +1,13 @@
 // Importação do extrato do banco: lê o arquivo aqui, a API interpreta, o usuário confere e só então grava.
 const TAMANHO_MAXIMO = 2 * 1024 * 1024;
+const CHAVE_BANCO = 'norte_banco_extrato';
 
 const importacao = {
     contas: [],
     categorias: [],
+    bancos: [],
     contaId: null,
+    banco: null,
     conteudo: '',
     invertido: false,
     ocupado: false,
@@ -17,6 +20,7 @@ $(function () {
         evento.preventDefault();
         analisar();
     });
+    $('#banco').on('change', mostrarInstrucao);
     $('#btnInverter').on('click', inverterTipos);
     $('#btnImportar').on('click', importar);
     $('#marcarTodos').on('change', function () {
@@ -39,8 +43,14 @@ $(function () {
 
 async function carregarBase() {
     try {
-        [importacao.contas, importacao.categorias] = await Promise.all([Conta_Listar(), Categoria_Listar()]);
+        [importacao.contas, importacao.categorias, importacao.bancos] = await Promise.all([Conta_Listar(), Categoria_Listar(), Importacao_Bancos()]);
         $('#contaId').html(htmlOpcoes(importacao.contas));
+        $('#banco').html(htmlOpcoes(importacao.bancos, b => b.nome));
+        const ultimo = lerArmazenado(CHAVE_BANCO);
+        if (importacao.bancos.some(b => String(b.id) === ultimo)) {
+            $('#banco').val(ultimo);
+        }
+        mostrarInstrucao();
         if (importacao.contas.length === 0 || importacao.categorias.length === 0) {
             mostrarAlerta('#alertas', 'warning', 'Cadastre uma conta e as categorias antes de importar.');
             return;
@@ -49,6 +59,11 @@ async function carregarBase() {
     } catch (erro) {
         mostrarErroApi('#alertas', erro, 'Erro ao carregar contas e categorias.');
     }
+}
+
+function mostrarInstrucao() {
+    const banco = importacao.bancos.find(b => String(b.id) === $('#banco').val());
+    $('#instrucaoBanco').text(banco ? banco.instrucao : '');
 }
 
 // Bancos exportam em UTF-8 ou em Windows-1252: tenta o primeiro de forma estrita.
@@ -79,9 +94,11 @@ async function analisar() {
     definirBotaoCarregando($botao, true, 'Lendo...');
     try {
         importacao.contaId = numeroOuNulo($('#contaId').val());
+        importacao.banco = numeroOuNulo($('#banco').val());
         importacao.conteudo = await lerArquivo(arquivo);
         importacao.invertido = false;
         await buscarItens();
+        gravarArmazenado(CHAVE_BANCO, String(importacao.banco));
         renderizar();
         $('#revisao').oculto(false);
     } catch (erro) {
@@ -100,7 +117,7 @@ function bloquearImportacao(bloquear) {
 }
 
 async function buscarItens() {
-    const analise = await Importacao_Analisar(importacao.contaId, importacao.conteudo, importacao.invertido);
+    const analise = await Importacao_Analisar(importacao.contaId, importacao.banco, importacao.conteudo, importacao.invertido);
     importacao.itens = analise.itens.map(item => ({ ...item, marcado: !item.duplicado }));
 }
 
@@ -118,6 +135,9 @@ function renderizar() {
     $('#listaItens').html(itens.map((item, i) => htmlItem(item, i, opcoes[item.tipo])).join(''));
     itens.forEach((item, i) => $(`#listaItens [data-categoria="${i}"]`).val(valorEscolhido(item)));
     $('#resumoRevisao').text(`${itens.length} ${itens.length === 1 ? 'movimentação' : 'movimentações'} no arquivo`);
+    const conta = importacao.contas.find(c => c.id === importacao.contaId);
+    const anteriores = itens.filter(item => textoAntesDoSaldo(conta, item.data)).length;
+    $('#avisoSaldo').oculto(anteriores === 0).text(anteriores === 0 ? '' : `${anteriores} antes de ${formatarData(conta.saldoDesde)}, data do saldo da conta: ${anteriores === 1 ? 'entra' : 'entram'} só no histórico, sem mudar o saldo.`);
     $('#avisoDuplicados').oculto(!itens.some(item => item.duplicado));
     atualizarSelecao();
 }
@@ -144,7 +164,7 @@ function htmlItem(item, i, opcoes) {
             <input type="checkbox" data-marcar="${i}" ${item.marcado ? 'checked' : ''} aria-label="Importar ${nome}" />
             <div class="importar-dados">
                 <input type="text" data-descricao="${i}" value="${nome}" maxlength="500" aria-label="Descrição" />
-                <span class="feed-meta">${formatarData(item.data)}${item.duplicado ? ` <span class="badge badge-alerta">${escaparHTML(item.duplicado)}</span>` : ''}</span>
+                <span class="feed-meta">${formatarData(item.data)}${item.hora ? ` ${item.hora.slice(0, 5)}` : ''}${item.detalhe ? ` · ${escaparHTML(item.detalhe)}` : ''}${item.duplicado ? ` <span class="badge badge-alerta">${escaparHTML(item.duplicado)}</span>` : ''}</span>
             </div>
             <span class="feed-amount num ${classeDoTipo(item.tipo)}">${valorComSinal(item.tipo, item.valor)}</span>
             <select data-categoria="${i}" aria-label="Categoria de ${nome}">${opcoes}</select>
@@ -200,8 +220,8 @@ function atualizarSelecao() {
 
 async function importar() {
     const itens = importacao.itens.filter(item => item.marcado)
-        .map(({ data, descricao, valor, tipo, identificador, categoriaId, transferenciaContaId }) =>
-            ({ data, descricao, valor, tipo, identificador, categoriaId, transferenciaContaId }));
+        .map(({ data, hora, descricao, valor, tipo, identificador, categoriaId, transferenciaContaId }) =>
+            ({ data, hora, descricao, valor, tipo, identificador, categoriaId, transferenciaContaId }));
     const $botao = $('#btnImportar');
     bloquearImportacao(true);
     definirBotaoCarregando($botao, true, 'Importando...');

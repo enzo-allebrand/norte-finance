@@ -84,6 +84,9 @@ function filtroAtual() {
 }
 
 async function gerar() {
+    if (!datasValidas(document)) {
+        return;
+    }
     limparAlertas('#alertas');
     $('#carregando').oculto(false);
     $('#btnGerar, #btnImprimir, #btnCsv').prop('disabled', true);
@@ -237,7 +240,7 @@ function baixarCsv() {
     // BOM para o Excel abrir os acentos certos.
     const blob = new Blob(['﻿' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const link = document.createElement('a');
-    const sufixo = [relatorioAtual.dataInicio, relatorioAtual.dataFim].filter(Boolean).join('_a_') || 'completo';
+    const sufixo = [relatorioAtual.dataInicio, relatorioAtual.dataFim].filter(Boolean).map(d => formatarData(d).replace(/\//g, '-')).join('_a_') || 'completo';
     link.href = URL.createObjectURL(blob);
     link.download = `extrato-norte-${sufixo}.csv`;
     document.body.appendChild(link);

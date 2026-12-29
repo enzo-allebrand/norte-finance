@@ -177,7 +177,7 @@ function buscarLancamento(id) {
 
 function renderizarDia() {
     const dia = diaAtual();
-    $('#tituloDia').text(`${NOMES_DIAS_SEMANA[diaDaSemana(dia.data)]}, ${formatarDiaMes(dia.data)}`);
+    $('#tituloDia').text(`${NOMES_DIAS_SEMANA[diaDaSemana(dia.data)]}, ${formatarData(dia.data)}`);
     $('#resumoDia').text(dia.totalGastos > 0 ? `Gastos: ${formatarMoeda(dia.totalGastos)}` : 'Nenhum gasto registrado');
 
     const linhas = dia.lancamentos.map(t => htmlLinhaLancamento(t, String(t.dataTransacao).slice(11, 16)))

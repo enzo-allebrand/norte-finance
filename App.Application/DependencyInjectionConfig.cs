@@ -1,3 +1,4 @@
+using App.Application.Extratos;
 using App.Application.Services;
 using App.Domain.Interfaces.Application;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +29,10 @@ public static class DependencyInjectionConfig
         services.AddTransient<IPainelService, PainelService>();
         services.AddTransient<IEstimativaService, EstimativaService>();
         services.AddTransient<IImportacaoService, ImportacaoService>();
+
+        // Leitores de extrato: um por banco (a tela de importação lista os registrados).
+        services.AddSingleton<ILeitorExtrato, LeitorExtratoPadrao>();
+        services.AddSingleton<ILeitorExtrato, LeitorExtratoPicPay>();
 
         // Logs
         services.AddTransient<ILogService, LogService>();

@@ -15,10 +15,15 @@ function oferecerPrimeiroAcesso(usuario) {
 
 async function concluirPrimeiroAcesso() {
     const contas = $('#primeirasContas .primeira-conta').get()
-        .map(linha => ({
-            descricao: $(linha).find('[data-nome]').val().trim(),
-            saldoInicial: numeroOuNulo($(linha).find('[data-saldo]').val()) ?? 0
-        }))
+        .map(linha => {
+            const saldo = numeroOuNulo($(linha).find('[data-saldo]').val());
+            return {
+                descricao: $(linha).find('[data-nome]').val().trim(),
+                saldoInicial: saldo ?? 0,
+                // "Saldo hoje": gastos antigos lançados depois já estão nele. Sem saldo, ele é a soma dos lançamentos.
+                saldoDesde: saldo === null ? null : hojeIso()
+            };
+        })
         .filter(c => c.descricao);
     const categorias = $('#modalPrimeiroAcesso [data-categoria]:checked').get()
         .map(campo => ({ descricao: campo.value, tipo: $(campo).data('categoria') }));

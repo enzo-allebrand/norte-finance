@@ -3,7 +3,9 @@ let contasTransferencia = [];
 let categoriasTransferencia = [];
 
 $(function () {
-    $('#dataTransacao').val(agoraParaInput());
+    const agora = agoraParaInput();
+    $('#dataTransacao').val(agora.slice(0, 10));
+    $('#horaTransacao').val(agora.slice(11));
 
     $('#btnInverter').on('click', function () {
         const destino = contaPorId($('#contaDestinoId').val());
@@ -118,6 +120,9 @@ function atualizarImpacto() {
 }
 
 async function transferir() {
+    if (!datasValidas('#detalhes')) {
+        return;
+    }
     const contaOrigemId = numeroOuNulo($('#contaOrigemId').val());
     const contaDestinoId = numeroOuNulo($('#contaDestinoId').val());
     const valor = valorNumerico();
@@ -137,7 +142,7 @@ async function transferir() {
         categoriaId: numeroOuNulo($('#categoriaId').val()),
         valor,
         descricao: $('#descricao').val().trim() || 'Transferência entre contas',
-        dataTransacao: dataHoraInputParaApi($('#dataTransacao').val())
+        dataTransacao: dataHoraParaApi($('#dataTransacao').val(), $('#horaTransacao').val())
     };
 
     limparAlertas('#alertas');

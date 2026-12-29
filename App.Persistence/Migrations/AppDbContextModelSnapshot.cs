@@ -124,6 +124,9 @@ namespace App.Persistence.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
 
+                    b.Property<DateOnly?>("SaldoDesde")
+                        .HasColumnType("date");
+
                     b.Property<decimal>("SaldoInicial")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
