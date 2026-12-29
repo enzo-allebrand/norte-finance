@@ -62,8 +62,9 @@ O worker só agenda e cria o scope; a regra fica no service e recebe a data/hora
 
   | Arquivo | O que tem |
   |---------|-----------|
-  | `functions.js` | moeda, datas (`hojeIso`, `dataParaIso`, `dataIsoValida`, `NOMES_MESES`), alertas, modal, `criarSequenciaBuscas`, `htmlLinhaFeed`, `htmlEtiquetaVencimento`, `htmlBarraLimite`, `htmlBotaoEditar`/`Excluir`, `valorComSinal`, `lerArmazenado`/`gravarArmazenado` |
+  | `functions.js` | moeda, datas (`hojeIso`, `dataParaIso`, `dataIsoValida`, `NOMES_MESES`), alertas, modal, `mostrarDesfazer`, `consumirParametroUrl`, `criarSequenciaBuscas`, `htmlLinhaFeed`, `htmlEtiquetaVencimento`, `htmlBarraLimite`, `htmlBotaoEditar`/`Excluir`, `valorComSinal`, `lerArmazenado`/`gravarArmazenado` |
   | `datas.js` | troca todo `<input type="date">` por um campo em dd/mm/aaaa (o nativo segue o idioma do navegador); as páginas seguem usando `.val()` em aaaa-mm-dd e o `change`. `datasValidas(raiz)` antes de gravar (o `salvarNoModal` já chama). Não use `datetime-local`: data e hora em campos separados |
+  | `valores.js` | `<input type="text" data-moeda>`: máscara de centavos (1250 vira 12,50); `.val()` devolve "12.50" e aceita número. `data-moeda="negativo"` aceita sinal. Campo criado depois de a página carregar: `ativarCampoValor(campo)`. Não use `type="number"` para dinheiro |
   | `formularios.js` | `htmlOpcoes`, `marcarTipoNoModal`, `preencherCategoriasDoTipo`, `contasSemCartao`, `salvarNoModal`, `confirmarExclusao` |
   | `lancamentos.js` | formulário e linha de lançamento, parcelas, sugestões |
   | `graficos.js` | `desenharGrafico` |

@@ -151,26 +151,92 @@ public class TransacaoServiceTests
         Assert.Equal(99.9m, alterada.Valor);
     }
 
+    private Guid Transferir(DateTime data)
+        => _service.Transferir(new TransferenciaRequestDTO
+        {
+            ContaOrigemId = _cenario.Corrente.Id,
+            ContaDestinoId = _cenario.Poupanca.Id,
+            Valor = 30m,
+            Descricao = "Reserva",
+            DataTransacao = data
+        }, MockHelper.Auth(), null);
+
     [Fact]
-    public void Excluir_Transferencia_RemoveAsDuasPontas()
+    public void AlterarTransferencia_MudaAsDuasPontas()
     {
-        var id = Guid.NewGuid();
-        var saida = _cenario.Lancar(1, _cenario.Corrente, _cenario.Transferencia, TipoTransacao.Despesa, 30m, DateTime.Today, transferenciaId: id);
-        _cenario.Lancar(2, _cenario.Poupanca, _cenario.Transferencia, TipoTransacao.Receita, 30m, DateTime.Today, transferenciaId: id);
-        _cenario.Lancar(3, _cenario.Corrente, _cenario.Mercado, TipoTransacao.Despesa, 5m, DateTime.Today);
+        var data = new DateTime(2026, 3, 10, 9, 0, 0);
+        var id = Transferir(data);
 
-        _service.Excluir(saida.Id, excluirPar: true, MockHelper.Auth(), null);
+        _service.AlterarTransferencia(id, new TransferenciaRequestDTO
+        {
+            ContaOrigemId = _cenario.Poupanca.Id,
+            ContaDestinoId = _cenario.Corrente.Id,
+            Valor = 45.5m,
+            Descricao = "Resgate"
+        }, MockHelper.Auth(), null);
 
-        Assert.Equal(3, Assert.Single(_cenario.Transacoes.Dados).Id);
+        Assert.Equal(2, _cenario.Transacoes.Dados.Count);
+        Assert.All(_cenario.Transacoes.Dados, x => Assert.Equal((45.5m, data, id), (x.Valor, x.DataTransacao, x.TransferenciaId!.Value)));
+        var saida = _cenario.Transacoes.Dados.Single(x => x.Tipo == TipoTransacao.Despesa);
+        var entrada = _cenario.Transacoes.Dados.Single(x => x.Tipo == TipoTransacao.Receita);
+        Assert.Equal((_cenario.Poupanca.Id, "Resgate (para Conta Corrente)"), (saida.ContaId, saida.Descricao));
+        Assert.Equal((_cenario.Corrente.Id, "Resgate (de Poupança)"), (entrada.ContaId, entrada.Descricao));
     }
 
     [Fact]
-    public void Excluir_LancamentoDeOutroUsuario_NaoRemove()
+    public void ObterTransferencia_ContaRenomeada_DevolveSoADescricaoDigitada()
     {
-        var t = _cenario.Lancar(1, _cenario.ContaDoOutro, _cenario.CategoriaDoOutro, TipoTransacao.Despesa, 10m, DateTime.Today);
+        var id = Transferir(DateTime.Today);
+        _cenario.Poupanca.Descricao = "Reserva nova";
 
-        Assert.Throws<RegraNegocioException>(() => _service.Excluir(t.Id, true, MockHelper.Auth(), null));
-        Assert.Single(_cenario.Transacoes.Dados);
+        var dto = _service.ObterTransferencia(id, MockHelper.Auth());
+
+        Assert.Equal(("Reserva", _cenario.Corrente.Id, _cenario.Poupanca.Id, 30m), (dto.Descricao, dto.ContaOrigemId, dto.ContaDestinoId, dto.Valor));
+    }
+
+    [Fact]
+    public void AlterarTransferencia_Importada_MantemADescricaoDoBanco()
+    {
+        var id = Guid.NewGuid();
+        _cenario.Lancar(1, _cenario.Corrente, _cenario.Transferencia, TipoTransacao.Despesa, 30m, DateTime.Today, "PAGTO FATURA", id);
+        _cenario.Lancar(2, _cenario.Poupanca, _cenario.Transferencia, TipoTransacao.Receita, 30m, DateTime.Today, "PAGTO FATURA", id);
+        var atual = _service.ObterTransferencia(id, MockHelper.Auth());
+
+        _service.AlterarTransferencia(id, new TransferenciaRequestDTO
+        {
+            ContaOrigemId = atual.ContaOrigemId,
+            ContaDestinoId = atual.ContaDestinoId,
+            Valor = 31m,
+            Descricao = atual.Descricao
+        }, MockHelper.Auth(), null);
+
+        Assert.All(_cenario.Transacoes.Dados, x => Assert.Equal(("PAGTO FATURA", 31m), (x.Descricao, x.Valor)));
+    }
+
+    [Fact]
+    public void AlterarTransferencia_DeOutroUsuario_LancaNaoEncontrada()
+    {
+        var id = Transferir(DateTime.Today);
+        var outro = MockHelper.Auth(Cenario.OutroUsuario);
+
+        Assert.Throws<RegraNegocioException>(() => _service.ObterTransferencia(id, outro));
+        Assert.Throws<RegraNegocioException>(() => _service.AlterarTransferencia(id, new TransferenciaRequestDTO
+        {
+            ContaOrigemId = _cenario.Corrente.Id,
+            ContaDestinoId = _cenario.Poupanca.Id,
+            Valor = 1m
+        }, outro, null));
+        Assert.All(_cenario.Transacoes.Dados, x => Assert.Equal(30m, x.Valor));
+    }
+
+    [Fact]
+    public void AlterarTransferencia_ComUmaPontaSo_LancaRegraNegocio()
+    {
+        var id = Guid.NewGuid();
+        _cenario.Lancar(1, _cenario.Corrente, _cenario.Transferencia, TipoTransacao.Despesa, 30m, DateTime.Today, transferenciaId: id);
+
+        var ex = Assert.Throws<RegraNegocioException>(() => _service.ObterTransferencia(id, MockHelper.Auth()));
+        Assert.Contains("incompleta", ex.Message);
     }
 
     [Fact]

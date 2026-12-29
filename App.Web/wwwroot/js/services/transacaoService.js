@@ -22,6 +22,19 @@ async function Transacao_Excluir(id) {
     return Delete(`Transacao/Excluir/${encodeURIComponent(id)}?excluirPar=true`);
 }
 
+// desfazerId: devolvido por Transacao_Excluir.
+async function Transacao_DesfazerExclusao(desfazerId) {
+    return Post(`Transacao/DesfazerExclusao/${encodeURIComponent(desfazerId)}`, {});
+}
+
+async function Transacao_Transferencia(transferenciaId) {
+    return extrairDadosRetorno(await Get(`Transacao/Transferencia/${encodeURIComponent(transferenciaId)}`));
+}
+
+async function Transacao_AlterarTransferencia(transferenciaId, payload) {
+    return Put(`Transacao/AlterarTransferencia/${encodeURIComponent(transferenciaId)}`, payload);
+}
+
 async function Transacao_Transferir(payload) {
     return Post('Transacao/Transferir', payload);
 }

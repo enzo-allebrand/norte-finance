@@ -21,14 +21,16 @@ public interface ITransacaoService
     // Com Parcelas (só cartão), grava uma por mês e devolve a primeira.
     TransacaoDTO Incluir(TransacaoRequestDTO request, AuthData auth, string? ip);
 
-    // Transferência não pode ser editada: exclua e registre de novo.
+    // Transferência não passa por aqui: AlterarTransferencia muda as duas pontas.
     TransacaoDTO Alterar(int id, TransacaoRequestDTO request, AuthData auth, string? ip);
-
-    // Em transferência, excluirPar remove também o lançamento da outra conta. Parcela: sai a compra inteira.
-    void Excluir(int id, bool excluirPar, AuthData auth, string? ip);
 
     // Grava a saída na origem e a entrada no destino com o mesmo TransferenciaId. Devolve o id.
     Guid Transferir(TransferenciaRequestDTO request, AuthData auth, string? ip);
+
+    TransferenciaDTO ObterTransferencia(Guid transferenciaId, AuthData auth);
+
+    // Muda as duas pontas juntas. Sem data no pedido, mantém a que estava.
+    void AlterarTransferencia(Guid transferenciaId, TransferenciaRequestDTO request, AuthData auth, string? ip);
 
     // A categoria "Transferência" (Ambos) do usuário, criada se não existir. Chamar dentro de ExecuteExclusivo.
     Categoria CategoriaTransferencia(AuthData auth);

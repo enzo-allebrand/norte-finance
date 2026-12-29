@@ -18,13 +18,18 @@ self.addEventListener('push', evento => {
         tag: 'lembrete',
         renotify: true,
         lang: 'pt-BR',
-        data: { url: dados.url || '/agenda' }
+        data: { url: dados.url || '/agenda', urlSemGastos: dados.urlSemGastos },
+        // Botões só aparecem no Android e no computador; no iPhone vale o toque.
+        actions: dados.urlSemGastos
+            ? [{ action: 'gasto', title: 'Registrar gasto' }, { action: 'sem-gastos', title: 'Não tive gastos' }]
+            : []
     }));
 });
 
 self.addEventListener('notificationclick', evento => {
     evento.notification.close();
-    evento.waitUntil(abrir((evento.notification.data && evento.notification.data.url) || '/agenda'));
+    const dados = evento.notification.data || {};
+    evento.waitUntil(abrir((evento.action === 'sem-gastos' && dados.urlSemGastos) || dados.url || '/agenda'));
 });
 
 // Reaproveita uma janela já aberta do app; senão abre outra.

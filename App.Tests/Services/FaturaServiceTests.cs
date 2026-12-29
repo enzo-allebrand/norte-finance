@@ -150,7 +150,9 @@ public class FaturaServiceTests
         }, MockHelper.Auth(), null);
         Comprar(5, 10m, DateTime.Now);
 
-        _transacoes.Excluir(primeira.Id, false, MockHelper.Auth(), null);
+        new LancamentoExclusaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, _cenario.Fixos, _cenario.ContasPagar,
+                new LancamentosExcluidos(), MockHelper.CriarUnitOfWork(), Substitute.For<ILogService>())
+            .Excluir(primeira.Id, false, MockHelper.Auth(), null);
 
         Assert.Equal(5, Assert.Single(_cenario.Transacoes.Dados).Id);
     }

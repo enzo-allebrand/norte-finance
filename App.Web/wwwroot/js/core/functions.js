@@ -144,6 +144,17 @@ function obterParametroUrl(nome) {
     return new URLSearchParams(window.location.search).get(nome);
 }
 
+// Lê e tira da URL: um parâmetro que dispara uma ação não pode repetir ao atualizar a página.
+function consumirParametroUrl(nome) {
+    const url = new URL(window.location.href);
+    const valor = url.searchParams.get(nome);
+    if (valor !== null) {
+        url.searchParams.delete(nome);
+        window.history.replaceState(null, '', url.pathname + url.search);
+    }
+    return valor;
+}
+
 /* ===== Ícones (mesmos SVGs do app Angular) ===== */
 
 const ICONES = Object.freeze({
@@ -153,6 +164,7 @@ const ICONES = Object.freeze({
     entrada: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><line x1="7" y1="17" x2="17" y2="7" /><polyline points="7 7 17 7 17 17" /></svg>',
     saida: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><line x1="7" y1="7" x2="17" y2="17" /><polyline points="17 7 17 17 7 17" /></svg>',
     editar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>',
+    repetir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></svg>',
     excluir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></svg>',
     conta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="5" width="20" height="14" rx="2.5" /><line x1="2" y1="10" x2="22" y2="10" /></svg>',
     categoria: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><circle cx="7" cy="7" r="1" fill="currentColor" stroke="none" /></svg>',
@@ -306,6 +318,33 @@ function limparAlertas(seletor) {
 function mostrarErroApi(seletor, erro, fallback) {
     const retorno = extrairRetornoErro(erro, fallback);
     mostrarAlerta(seletor, retorno.status === STATUS_RETORNO_API.AVISO ? 'warning' : 'error', retorno.mensagem);
+}
+
+/* ===== Aviso com "Desfazer" (rodapé, some sozinho) ===== */
+
+const DURACAO_DESFAZER_MS = 10000;
+
+// desfazer(): async, chamada no clique. Um aviso por vez: o novo substitui o anterior.
+function mostrarDesfazer(mensagem, desfazer) {
+    $('.aviso-desfazer').remove();
+    const $aviso = $('<div class="aviso-desfazer" role="status"></div>').append($('<span></span>').text(mensagem));
+    const $botao = $('<button type="button">Desfazer</button>');
+
+    let espera;
+    const contar = () => {
+        clearTimeout(espera);
+        espera = setTimeout(() => $aviso.remove(), DURACAO_DESFAZER_MS);
+    };
+    // Não some enquanto o usuário está em cima dele.
+    $aviso.on('mouseenter focusin', () => clearTimeout(espera)).on('mouseleave focusout', contar);
+    $botao.on('click', async () => {
+        clearTimeout(espera);
+        $aviso.remove();
+        await desfazer();
+    });
+
+    $('body').append($aviso.append($botao));
+    contar();
 }
 
 /* ===== Modal (formulário em "sheet" no celular) ===== */

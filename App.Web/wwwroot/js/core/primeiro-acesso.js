@@ -46,6 +46,7 @@ $(function () {
     $('#btnOutraConta').on('click', () => {
         const $nova = $('#primeirasContas .primeira-conta').first().clone();
         $nova.find('input').val('');
+        $nova.find('[data-moeda]').each(function () { ativarCampoValor(this); });
         $('#primeirasContas').append($nova);
         $nova.find('[data-nome]').trigger('focus');
     });

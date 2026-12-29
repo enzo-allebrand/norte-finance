@@ -4,15 +4,17 @@
 |------|----|------------|---------|----------|
 | `/transacoes` | `pages/transacoes.js` + `core/lancamentos.js` | `TransacaoController` | `TransacaoService` | `Transacao` |
 | `/importar` | `pages/importar.js` | `ImportacaoController` | `ImportacaoService` + `App.Application/Extratos` | `Transacao` |
-| `/transferencia` | `pages/transferencia.js` | `TransacaoController` | `TransacaoService.Transferir` | dois `Transacao` |
+| `/transferencia` (`?id=` edita) | `pages/transferencia.js` | `TransacaoController` | `TransacaoService.Transferir`/`AlterarTransferencia` | dois `Transacao` |
+| excluir e desfazer | `core/lancamentos.js` | `TransacaoController` | `LancamentoExclusaoService` | `Transacao` |
 | `/fixos` | `pages/fixos.js` | `LancamentoFixoController` | `LancamentoFixoService` | `LancamentoFixo` |
 
 ## Regras
 
 - Lançamento aceita data passada ou futura; sem data = agora. Um dia pode ter vários.
 - A categoria precisa aceitar o tipo (`Ambos` aceita os dois). Valor: `TransacaoService.ValidarValor`.
-- **Transferência** = saída + entrada com o mesmo `TransferenciaId`, num único `InsertRange`. Não é editável e as
-  duas pontas são excluídas juntas. Fica fora dos totais de entradas/saídas, mas entra no saldo de cada conta.
+- **Transferência** = saída + entrada com o mesmo `TransferenciaId`, num único `InsertRange`. As duas
+  pontas são editadas (`AlterarTransferencia`) e excluídas juntas; `Alterar` recusa transferência. A descrição ganha
+  "(para X)"/"(de X)", retirado ao editar; pagamento de fatura importado não tem esse complemento e continua sem. Fica fora dos totais de entradas/saídas, mas entra no saldo de cada conta.
 - **Saldo** = `SaldoInicial` + receitas − despesas até hoje (no cartão, também as próximas parcelas), agregado por `AgregarSaldos` (reaproveite o resultado).
   Lançamento anterior a `Conta.SaldoDesde` (dia em que o saldo foi informado) é só histórico: aparece no extrato, nos
   relatórios e nos totais, mas não muda o saldo (`AntesDoSaldo`). `SaldoDesde` nulo = todos contam. O próprio dia conta.
@@ -23,6 +25,9 @@
 - **Extrato paginado:** `Transacao/Listar` devolve `{ itens, quantidade, totalReceitas, totalDespesas }`; os totais são do
   filtro inteiro, não da página. A tela vai até hoje (`semFuturos`); o botão "Futuros" ou uma data final inclui as
   próximas parcelas. "Últimas movimentações" do início também para em hoje.
+- **Desfazer exclusão:** `LancamentosExcluidos` (singleton, em memória) guarda a última exclusão de cada usuário por 10 minutos;
+  reiniciar a API só tira a opção. Volta com o mesmo `Id`, todas as pontas ou parcelas e o vínculo com a conta a pagar.
+- **Repetir hoje:** formulário novo com os dados de outro lançamento e a data atual. Não vale para transferência nem parcela.
 - **Lançamento rápido:** "Salvar e adicionar outro" mantém a modal, a data e a conta. Descrição já usada preenche
   categoria e conta (`Transacao/Sugestoes`).
 - **Importação:** `Analisar` não grava nada; `Confirmar` recebe só o que o usuário revisou e grava tudo ou nada. O arquivo

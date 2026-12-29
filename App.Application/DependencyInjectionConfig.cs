@@ -18,6 +18,8 @@ public static class DependencyInjectionConfig
         services.AddTransient<IContaService, ContaService>();
         services.AddTransient<ICategoriaService, CategoriaService>();
         services.AddTransient<ITransacaoService, TransacaoService>();
+        services.AddTransient<ILancamentoExclusaoService, LancamentoExclusaoService>();
+        services.AddSingleton<LancamentosExcluidos>();
         services.AddTransient<IDashboardService, DashboardService>();
         services.AddTransient<ILancamentoFixoService, LancamentoFixoService>();
         services.AddTransient<IRelatorioService, RelatorioService>();

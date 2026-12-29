@@ -1054,12 +1054,14 @@ a.feed-title:hover {
 }
 
 /* Data em dd/mm/aaaa (js/core/datas.js): texto na frente, campo original invisível por baixo (ancora o calendário). */
-.campo-data {
+.campo-data,
+.campo-valor {
   position: relative;
   display: block;
 }
 
-.field .campo-data > input[type='text'] {
+.field .campo-data > input[type='text'],
+.field .campo-valor > input {
   padding-right: 2.6rem;
 }
 
@@ -3270,5 +3272,106 @@ a.user-pill {
   /* Acima da barra de navegação do celular. */
   body:has(.bottom-nav) #cc-main .cm--bottom {
     bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ==========================================================================
+   Botão "+" (celular), "Desfazer" e repetir lançamento
+   ========================================================================== */
+
+.botao-lancar {
+  display: none;
+}
+
+a.row-icon-btn {
+  text-decoration: none;
+}
+
+.aviso-desfazer {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--text);
+  color: var(--surface);
+  font-size: 0.88rem;
+  transform: translateX(-50%);
+}
+
+.aviso-desfazer button {
+  padding: 0.35rem 0.5rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.aviso-desfazer button:focus-visible {
+  outline: 2px solid currentColor;
+}
+
+@media (max-width: 780px) {
+  .botao-lancar {
+    position: fixed;
+    right: 1rem;
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+    z-index: 44;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 54px;
+    height: 54px;
+    border-radius: 999px;
+    background: var(--primary-solid);
+    color: var(--primary-ink);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
+  }
+
+  .botao-lancar svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .botao-lancar:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+  }
+
+  /* O fim da página rola até acima do botão. */
+  body:has(.botao-lancar) .container {
+    padding-bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .aviso-desfazer {
+    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 2rem);
+  }
+}
+
+@media (max-width: 640px) {
+  .botao-repetir {
+    display: none;
+  }
+}
+
+@media print {
+  .botao-lancar,
+  .aviso-desfazer {
+    display: none !important;
+  }
+
+  body:has(.botao-lancar) .container {
+    padding-bottom: 0 !important;
   }
 }

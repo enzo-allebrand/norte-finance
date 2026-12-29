@@ -42,6 +42,13 @@ $(function () {
     renovarInscricaoSePerdida();
 
     $('#btnSair, [data-sair]').on('click', sair);
+    // Extrato e agenda têm o formulário na própria página (a agenda usa o dia escolhido).
+    $('#btnLancar').on('click', evento => {
+        if ($('#modalLancamento').length > 0) {
+            evento.preventDefault();
+            document.getElementById('btnNovo').click();
+        }
+    });
     $('[data-nav-mais]').on('click', () => abrirModal('#modalMais'));
     $('#modalMais [data-fechar-modal]').on('click', () => fecharModal('#modalMais'));
 });

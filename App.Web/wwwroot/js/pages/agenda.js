@@ -1,5 +1,5 @@
 // Agenda de gastos: calendário do mês e lançamentos do dia escolhido. Query string aceita: data=aaaa-mm-dd
-// (é o link da notificação do lembrete).
+// (escolhe o dia), novo=1 (abre o formulário) e semGastos=1 (marca "Não tive gastos"). São os links da notificação do lembrete.
 const agenda = {
     contas: [],
     categorias: [],
@@ -21,11 +21,17 @@ $(function () {
     });
 
     $('#btnNovo').on('click', () => abrirFormLancamento(null, agenda.contas, agenda.categorias, { data: agenda.diaSelecionado }));
-    $('#btnSemGastos').on('click', alternarSemGastos);
+    $('#btnSemGastos').on('click', () => definirSemGastos(!diaAtual()?.semGastos));
     $('#listaDia').on('click', '[data-editar]', function () {
         const lancamento = buscarLancamento($(this).data('editar'));
         if (lancamento) {
             abrirFormLancamento(lancamento, agenda.contas, agenda.categorias);
+        }
+    });
+    $('#listaDia').on('click', '[data-repetir]', function () {
+        const lancamento = buscarLancamento($(this).data('repetir'));
+        if (lancamento) {
+            repetirLancamento(lancamento, agenda.contas, agenda.categorias);
         }
     });
     $('#listaDia').on('click', '[data-excluir]', function () {
@@ -36,17 +42,38 @@ $(function () {
     });
 
     configurarFormLancamento({ aoSalvar: concluirAlteracao });
-    iniciar();
+    iniciar(consumirParametroUrl('novo') === '1', consumirParametroUrl('semGastos') === '1');
 });
 
-async function iniciar() {
-    carregarMes();
+async function iniciar(abrirNovo, marcarSemGastos) {
+    const mes = carregarMes();
+    if (marcarSemGastos) {
+        mes.then(() => definirSemGastos(true));
+    }
     try {
         await carregarBase();
         $('#btnNovo').prop('disabled', false);
     } catch (erro) {
         mostrarErroApi('#alertas', erro, 'Erro ao carregar contas e categorias.');
+        return;
     }
+
+    await mes;
+    if (abrirNovo && $('#modalLancamento').prop('hidden')) {
+        abrirPeloLembrete();
+    }
+}
+
+// O formulário cobre a tela: leva junto o "Não tive gastos", se o dia ainda aceita.
+function abrirPeloLembrete() {
+    const dia = diaAtual();
+    const texto = agenda.diaSelecionado === hojeIso() ? 'hoje' : `em ${formatarData(agenda.diaSelecionado)}`;
+    abrirFormLancamento(null, agenda.contas, agenda.categorias, {
+        data: agenda.diaSelecionado,
+        semGastos: dia && dia.podeMarcarSemGastos
+            ? { texto: `Não tive gastos ${texto}`, aoClicar: () => definirSemGastos(true) }
+            : null
+    });
 }
 
 async function carregarBase() {
@@ -206,9 +233,9 @@ function htmlPrevisto(p) {
     });
 }
 
-async function alternarSemGastos() {
+async function definirSemGastos(marcar) {
     const dia = diaAtual();
-    if (!dia) {
+    if (!dia || dia.semGastos === marcar) {
         return;
     }
 
@@ -216,7 +243,7 @@ async function alternarSemGastos() {
     limparAlertas('#alertas');
     $botao.prop('disabled', true);
     try {
-        if (dia.semGastos) {
+        if (!marcar) {
             await Agenda_DesmarcarSemGastos(dia.data);
         } else {
             await Agenda_MarcarSemGastos(dia.data);
@@ -230,7 +257,9 @@ async function alternarSemGastos() {
 }
 
 async function concluirAlteracao(retorno) {
-    mostrarAlerta('#alertas', 'success', retorno.message);
+    if (retorno.message) {
+        mostrarAlerta('#alertas', 'success', retorno.message);
+    }
     // Os saldos do formulário ficam os anteriores se esta busca falhar; a agenda mostra o próprio erro.
     await Promise.all([carregarMes(true), carregarBase().catch(() => {})]);
 }
