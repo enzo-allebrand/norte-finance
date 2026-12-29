@@ -41,6 +41,31 @@ public class ContaServiceTests
     }
 
     [Fact]
+    public void Listar_LancamentoAnteriorAoSaldoInformado_NaoMudaOSaldo()
+    {
+        _cenario.Corrente.SaldoDesde = new DateOnly(2026, 3, 10);
+        _cenario.Lancar(1, _cenario.Corrente, _cenario.Mercado, TipoTransacao.Despesa, 40m, new DateTime(2026, 3, 9, 23, 59, 0));
+        _cenario.Lancar(2, _cenario.Corrente, _cenario.Mercado, TipoTransacao.Despesa, 15m, new DateTime(2026, 3, 10));
+
+        var corrente = _service.Listar(MockHelper.Auth()).Single(x => x.Id == _cenario.Corrente.Id);
+
+        Assert.Equal((15m, 85m), (corrente.TotalDespesas, corrente.SaldoAtual));
+    }
+
+    [Fact]
+    public void Alterar_SaldoDesde_GravaLimpaERecusaDataFutura()
+    {
+        var hoje = DateOnly.FromDateTime(DateTime.Today);
+        ContaRequestDTO Pedido(DateOnly? desde) => new() { Descricao = "Conta", SaldoInicial = 50m, SaldoDesde = desde };
+
+        Assert.Equal(hoje, _service.Alterar(10, Pedido(hoje), MockHelper.Auth(), null).SaldoDesde);
+        Assert.Throws<RegraNegocioException>(() => _service.Alterar(10, Pedido(hoje.AddDays(2)), MockHelper.Auth(), null));
+        _service.Alterar(10, new ContaRequestDTO { Descricao = "Só o nome" }, MockHelper.Auth(), null);
+        Assert.Equal(hoje, _cenario.Corrente.SaldoDesde);
+        Assert.Null(_service.Alterar(10, Pedido(null), MockHelper.Auth(), null).SaldoDesde);
+    }
+
+    [Fact]
     public void Incluir_SemSaldo_ComecaZeradaELoga()
     {
         var conta = _service.Incluir(new ContaRequestDTO { Descricao = " Carteira " }, MockHelper.Auth(), MockHelper.IpTeste);

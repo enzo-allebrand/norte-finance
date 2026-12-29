@@ -3,7 +3,7 @@ using App.Domain.Enums;
 namespace App.Domain.Entities;
 
 // Lançamento de receita ou despesa. Uma transferência entre contas são dois lançamentos (despesa na
-// origem e receita no destino) com o mesmo TransferenciaId: são excluídos juntos e não podem ser editados.
+// origem e receita no destino) com o mesmo TransferenciaId: são excluídos e editados juntos.
 public class Transacao
 {
     public int Id { get; set; }

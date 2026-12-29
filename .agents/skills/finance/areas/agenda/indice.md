@@ -20,7 +20,8 @@ Envio: `LembreteWorker` → `LembreteService.EnviarPendentes` → `IPushSender` 
   fixo e parcela que não seja a primeira não impedem.
 - Despesa digitada depois **prevalece** sobre a marca. Isso é calculado em `AgendaService.DiasSemGastos` (também
   usado no relatório): a marca continua no banco e volta a valer se a despesa for excluída.
-- `?data=aaaa-mm-dd` abre no dia (é o link da notificação).
+- `?data=aaaa-mm-dd` abre no dia; `novo=1` abre o formulário (com "Não tive gastos" dentro) e `semGastos=1` marca o dia. São
+  os links da notificação; os dois últimos saem da URL ao abrir, para não repetir ao atualizar.
 
 ## Lembretes — regras
 
@@ -32,6 +33,8 @@ Envio: `LembreteWorker` → `LembreteService.EnviarPendentes` → `IPushSender` 
 - O primeiro aparelho ativado liga o lembrete; ativar outro não religa quem desligou.
 - Até 10 aparelhos por usuário. `Endpoint` é único: outro usuário ativando no mesmo navegador assume a inscrição.
 - Resposta 404/410 do serviço de push → a inscrição é apagada.
+- O toque abre o formulário do dia. Os botões "Registrar gasto" e "Não tive gastos" aparecem no Android e no computador; o
+  iPhone não mostra botões. "Não tive gastos" abre a agenda para marcar: o service worker não tem a sessão.
 - O texto cita contas a pagar que vencem até amanhã ou estão atrasadas, sem valores nem nomes.
 
 ## Notificações e PWA — regras

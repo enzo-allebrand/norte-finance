@@ -41,7 +41,7 @@ Produção: **https://financeiro.enzoallebrand.dev.br**
 | **Início** (`/`) | Saldo total, entradas e saídas (sem contar transferências), barra de proporção, saldo de cada conta, as 8 últimas movimentações e o que precisa de atenção (contas vencendo e limites perto do fim). Botão para ocultar os valores (fica salvo no navegador). |
 | **Extrato** (`/transacoes`) | Lista de lançamentos com busca, filtro por tipo (entradas/saídas), conta, categoria e período, chips dos filtros ativos e resumo do que está filtrado. Novo lançamento (com "Salvar e adicionar outro" e categoria sugerida pela descrição), edição e exclusão. Vai até hoje; "Futuros" mostra as próximas parcelas. Aceita `?contaId=`, `?categoriaId=` e `?novo=1`. |
 | **Agenda** (`/agenda`) | Calendário do mês com o total gasto em cada dia e os lançamentos do dia escolhido. Registra, edita e exclui gastos de qualquer dia, inclusive antigos; mostra os fixos já lançados e os **previstos**; "Não tive gastos" marca o dia sem criar lançamento. Aceita `?data=aaaa-mm-dd`. |
-| **Importar** (`/importar`) | Lê o extrato do banco em OFX ou CSV, sugere categorias, aponta os repetidos, trata pagamento de fatura como transferência e só grava depois da conferência. O arquivo não fica guardado. |
+| **Importar** (`/importar`) | Lê o extrato do banco escolhido (PicPay em CSV, ou qualquer outro em OFX ou CSV comum), sugere categorias, aponta os repetidos, trata pagamento de fatura como transferência e só grava depois da conferência. O arquivo não fica guardado. |
 | **Painel** (`/painel`) | Gráficos: gasto acumulado comparado ao mês anterior, entradas e saídas por mês, gastos por categoria, maiores gastos e limites. **Gasto estimado** de cada mês (até 24 à frente): fixos, fatura que vence no mês e contas a pagar. Períodos de 1, 3, 6 e 12 meses. |
 | **Contas a pagar** (`/contas-a-pagar`) | Boletos e contas com vencimento, avulsos ou mensais. "Pagar" cria o lançamento e, nas mensais, a conta do mês seguinte. |
 | **Limites** (`/orcamento`) | Limite mensal de gastos por categoria, com aviso a partir de 80%. |
@@ -56,12 +56,13 @@ Produção: **https://financeiro.enzoallebrand.dev.br**
 
 Regras de negócio principais:
 
-- **Saldo da conta** = saldo inicial + receitas − despesas até hoje (transferências entram no saldo de cada conta).
+- **Saldo da conta** = saldo informado + receitas − despesas, da data do saldo até hoje (transferências entram no saldo de cada conta).
+  Lançamento anterior à data do saldo fica só no histórico; sem data, todos contam.
 - **Totais de entradas/saídas** da tela inicial **não** contam transferências (dinheiro só mudou de conta).
 - A **categoria precisa aceitar o tipo do lançamento**: "Receita" só em receitas, "Despesa" só em despesas,
   "Ambos" em qualquer um.
 - **Transferência** grava dois lançamentos com o mesmo `TransferenciaId` (despesa na origem e receita no
-  destino) numa única gravação. Não pode ser editada; ao excluir uma ponta, a outra é excluída junto.
+  destino) numa única gravação. Editar ou excluir muda as duas pontas juntas.
   Sem categoria informada, usa a "Transferência" do usuário (criada automaticamente se não existir).
 - **Conta ou categoria com lançamentos (ou usada num lançamento fixo) não pode ser excluída.**
 - **Lançamentos fixos:** o `LancamentoFixoWorker` roda ao subir a API e a cada hora e gera as ocorrências vencidas
@@ -197,9 +198,12 @@ Todas as respostas usam o envelope `RetornoApi`:
 | GET | `/Transacao/Listar` | logado | Query: `contaId`, `categoriaId`, `tipo`, `dataInicio`, `dataFim` (`aaaa-mm-dd`), `busca`, `semTransferencias`, `semFuturos`, `pagina`, `tamanho` → itens e totais do filtro |
 | GET | `/Transacao/Sugestoes` | logado | Categoria e conta usadas em cada descrição recente |
 | POST | `/Transacao/Incluir` | logado | `{ descricao, valor, tipo, dataTransacao?, contaId, categoriaId, parcelas? }` |
-| PUT | `/Transacao/Alterar/{id}` | logado | Transferências não podem ser editadas |
-| DELETE | `/Transacao/Excluir/{id}?excluirPar=true` | logado | Em transferência, remove as duas pontas |
+| PUT | `/Transacao/Alterar/{id}` | logado | Transferência usa `AlterarTransferencia` |
+| DELETE | `/Transacao/Excluir/{id}?excluirPar=true` | logado | Em transferência, remove as duas pontas. Devolve `desfazerId` |
+| POST | `/Transacao/DesfazerExclusao/{desfazerId}` | logado | Desfaz a última exclusão do usuário (10 minutos) |
 | POST | `/Transacao/Transferir` | logado | `{ contaOrigemId, contaDestinoId, valor, descricao?, categoriaId?, dataTransacao? }` |
+| GET | `/Transacao/Transferencia/{transferenciaId}` | logado | As duas pontas juntas, para editar |
+| PUT | `/Transacao/AlterarTransferencia/{transferenciaId}` | logado | Mesmo corpo de `Transferir`; sem data, mantém a atual |
 | GET | `/LancamentoFixo/Listar` | logado | Fixos com a regra descrita e a próxima data |
 | POST | `/LancamentoFixo/Incluir` | logado | `{ descricao, valor, tipo, contaId, categoriaId, regra, dia, dataInicio?, dataFim? }` — já lança as ocorrências vencidas |
 | PUT | `/LancamentoFixo/Alterar/{id}` | logado | Vale para as próximas ocorrências |
@@ -214,7 +218,8 @@ Todas as respostas usam o envelope `RetornoApi`:
 | GET / POST / DELETE | `/Orcamento/Listar`, `/Salvar`, `/Excluir/{id}` | logado | `{ categoriaId, valor }` |
 | GET | `/Painel/Obter?meses=` | logado | Dados dos gráficos (1 a 24 meses) |
 | GET | `/Painel/Estimativa?mes=aaaa-mm` | logado | Gasto estimado do mês, por origem e com os itens |
-| POST | `/Importacao/Analisar` | logado | `{ contaId, conteudo }` — não grava |
+| GET | `/Importacao/Bancos` | logado | Layouts de extrato aceitos |
+| POST | `/Importacao/Analisar` | logado | `{ contaId, banco, conteudo }` — não grava |
 | POST | `/Importacao/Confirmar` | logado | `{ contaId, itens }` |
 | GET | `/Relatorio/Extrato` | logado | Filtros do extrato + `semTransferencias`; totais, por categoria, por mês, por dia e lançamentos |
 | GET | `/Agenda/Mes?ano=&mes=` | logado | Todos os dias do mês com lançamentos, previstos e totais |
@@ -292,7 +297,7 @@ Em desenvolvimento o documento OpenAPI fica em `/openapi/v1.json`.
   escuro (azul `#1e40af` / `#3b82f6`, Inter), mais complementos do Razor (foco por teclado, `hidden`).
 - `wwwroot/js/core`: `config.js` (URL da API vinda do `appsettings`), `tema-inicial.js` (tema antes de pintar,
   chave `norte_theme`), `guarda-sessao.js` (sem cookie → `/login`), `cookies.js`, `requester.js` (chamadas,
-  token, 401/403), `functions.js` (formatação, datas, alertas, modal, listas, tema), `formularios.js` (selects, gravar no modal,
+  token, 401/403), `functions.js` (formatação, datas, alertas, modal, listas, tema), `datas.js` (campos de data em dd/mm/aaaa em qualquer idioma de navegador), `valores.js` (campo de valor com máscara de centavos), `formularios.js` (selects, gravar no modal,
   excluir com confirmação), `lancamentos.js`, `graficos.js` (SVG próprio), `consentimento.js` (cookies), `primeiro-acesso.js`,
   `notificacoes.js` e `layout.js`.
 - `wwwroot/js/services`: uma função por endpoint (`Conta_Listar`, `Transacao_Transferir`...).

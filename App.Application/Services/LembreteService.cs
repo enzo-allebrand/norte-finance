@@ -213,9 +213,10 @@ public class LembreteService : ILembreteService
             return vencendo > 0 ? new NotificacaoPush("Contas a pagar", textoContas, "/contas-a-pagar") : null;
         }
 
+        var agenda = $"/agenda?data={hoje.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
         return new NotificacaoPush("Como foram os gastos de hoje?",
             "Registre o que você gastou ou marque que não teve gastos." + (vencendo > 0 ? " " + textoContas : ""),
-            $"/agenda?data={hoje.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+            agenda + "&novo=1", agenda + "&semGastos=1");
     }
 
     private async Task<int> EnviarParaUsuario(int usuarioId, NotificacaoPush notificacao, CancellationToken cancellationToken)

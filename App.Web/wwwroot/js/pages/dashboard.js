@@ -70,7 +70,7 @@ function htmlContaVencendo(c) {
         titulo: c.descricao,
         href: '/contas-a-pagar',
         etiquetas: htmlEtiquetaVencimento(c),
-        meta: `Conta a pagar · vence ${formatarDiaMes(c.vencimento)}`,
+        meta: `Conta a pagar · vence ${formatarData(c.vencimento)}`,
         valor: valorVisivel(c.valor)
     });
 }
@@ -104,7 +104,7 @@ function htmlMovimentacao(t) {
     return htmlLinhaFeed({
         icone: htmlIconeTransacao(t),
         titulo: t.descricao,
-        meta: `${t.categoriaDescricao} · ${t.contaDescricao} · ${formatarDiaMes(t.dataTransacao)}`,
+        meta: `${formatarData(t.dataTransacao)} · ${t.categoriaDescricao} · ${t.contaDescricao}`,
         valor: ocultarValores ? VALOR_OCULTO : valorComSinal(t.tipo, t.valor),
         classeValor: ocultarValores ? '' : classeDoTipo(t.tipo)
     });

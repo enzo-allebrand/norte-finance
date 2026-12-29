@@ -78,7 +78,7 @@ public class LembreteServiceTests
 
         await _service.EnviarPendentes(Noite, Token);
 
-        await _push.Received(1).Enviar(Arg.Any<InscricaoPush>(), Arg.Is<NotificacaoPush>(x => x!.Url == "/agenda?data=2026-03-10"), Arg.Any<CancellationToken>());
+        await _push.Received(1).Enviar(Arg.Any<InscricaoPush>(), Arg.Is<NotificacaoPush>(x => x!.Url == "/agenda?data=2026-03-10&novo=1" && x.UrlSemGastos == "/agenda?data=2026-03-10&semGastos=1"), Arg.Any<CancellationToken>());
     }
 
     [Fact]

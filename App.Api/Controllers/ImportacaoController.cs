@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace App.Api.Controllers;
 
-// Importação do extrato do banco (OFX ou CSV).
+// Importação do extrato do banco (arquivo exportado por ele).
 [Route("[controller]")]
 [Authorize(Policy = nameof(TipoUsuario.Usuario))]
 public class ImportacaoController : NorteFinanceControllerBase
@@ -17,6 +17,10 @@ public class ImportacaoController : NorteFinanceControllerBase
     {
         _service = service;
     }
+
+    [HttpGet("Bancos")]
+    public ActionResult<RetornoApi> Bancos()
+        => Ok(RetornoApi.Sucesso(_service.ListarBancos()));
 
     [HttpPost("Analisar")]
     public ActionResult<RetornoApi> Analisar([FromBody] AnalisarImportacaoRequestDTO request)

@@ -40,6 +40,13 @@ function preencherCategoriasDoTipo(modal, categorias, tipo, preferida) {
     return compativeis;
 }
 
+// Aviso de que a data é anterior ao saldo informado na conta: o lançamento fica só no histórico.
+function textoAntesDoSaldo(conta, dataIso) {
+    return conta && conta.saldoDesde && dataIso && dataIso < conta.saldoDesde
+        ? `Anterior ao saldo de ${conta.descricao}, informado em ${formatarData(conta.saldoDesde)}: fica no histórico e não muda o saldo.`
+        : '';
+}
+
 // Contas que podem pagar algo de fora (cartão não transfere nem paga fatura).
 function contasSemCartao(contas) {
     return contas.filter(c => !c.cartao);
@@ -51,7 +58,7 @@ function contasSemCartao(contas) {
 // manterAberto: grava e deixa o modal aberto para o próximo. botao: o que mostra "Salvando..." (padrão: o de envio).
 async function salvarNoModal({ modal, gravar, aoSalvar, erro, manterAberto = false, alertas = '#alertasModal', botao = '[type="submit"]' }) {
     // Já está gravando (Enter repetido, outro botão): uma vez só.
-    if ($(modal).attr('data-ocupado')) {
+    if ($(modal).attr('data-ocupado') || !datasValidas(modal)) {
         return;
     }
     const $botao = $(modal).find(botao);

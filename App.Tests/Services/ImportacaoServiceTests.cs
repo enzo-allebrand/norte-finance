@@ -1,3 +1,4 @@
+using App.Application.Extratos;
 using App.Application.Services;
 using App.Domain.DTO;
 using App.Domain.Entities;
@@ -33,11 +34,73 @@ public class ImportacaoServiceTests
     {
         var log = Substitute.For<ILogService>();
         var transacoes = new TransacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, MockHelper.CriarUnitOfWork(), log);
-        _service = new ImportacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, transacoes, MockHelper.CriarUnitOfWork(), log);
+        _service = new ImportacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, transacoes,
+            [new LeitorExtratoPadrao(), new LeitorExtratoPicPay()], MockHelper.CriarUnitOfWork(), log);
     }
 
     private ImportacaoAnaliseDTO Analisar(string conteudo, int conta = 10)
         => _service.Analisar(new AnalisarImportacaoRequestDTO { ContaId = conta, Conteudo = conteudo }, MockHelper.Auth());
+
+    private const string PicPay = "Data,Hora,Tipo,Origem / Destino,Valor,Forma de pagamento\n"
+        + "27/12/2026,10:32,Compra,Padaria do Zé,\"-R$ 18,50\",Saldo\n"
+        + "27/12/2026,10:32,Troco guardado,Cofrinho,\"-0,50\",Saldo\n"
+        + "26/12/2026,08:05:10,Pix enviado,Maria,\"- 1.200,00\",Saldo\n"
+        + "25/12/2026,09:00,TED recebido,Empresa,\"3.000,00\",\n";
+
+    private ImportacaoAnaliseDTO AnalisarPicPay(string conteudo = PicPay)
+        => _service.Analisar(new AnalisarImportacaoRequestDTO { ContaId = 10, Banco = BancoExtrato.PicPay, Conteudo = conteudo }, MockHelper.Auth());
+
+    [Fact]
+    public void Analisar_PicPay_LeLayoutProprio()
+    {
+        var itens = AnalisarPicPay().Itens;
+
+        Assert.Equal([("Padaria do Zé", "D", 18.50m), ("Troco guardado - Cofrinho", "D", 0.50m), ("Pix enviado - Maria", "D", 1200m), ("TED recebido - Empresa", "R", 3000m)],
+            itens.Select(x => (x.Descricao, x.Tipo, x.Valor)));
+        Assert.Equal((new DateOnly(2026, 12, 27), new TimeOnly(10, 32), "Compra · Saldo"), (itens[0].Data, itens[0].Hora!.Value, itens[0].Detalhe));
+        Assert.Equal(4, itens.Select(x => x.Identificador).Distinct().Count());
+    }
+
+    [Fact]
+    public void Analisar_PicPay_PontoEVirgulaESinalNaoInverteNoCartao()
+    {
+        _cenario.Corrente.Tipo = TipoConta.Cartao;
+
+        var itens = AnalisarPicPay("DATA;HORA;TIPO;ORIGEM/DESTINO;VALOR;FORMA DE PAGAMENTO\n2026-12-27;10:32;Pix recebido;Ana;50,00;\n").Itens;
+
+        Assert.Equal(("Pix recebido - Ana", "R", 50m), (itens[0].Descricao, itens[0].Tipo, itens[0].Valor));
+    }
+
+    [Fact]
+    public void Importar_PicPayDuasVezes_NaoDuplicaEGravaAHora()
+    {
+        var itens = AnalisarPicPay().Itens;
+        itens.ForEach(x => x.CategoriaId = x.Tipo == "R" ? 30 : 31);
+        var pedido = new ConfirmarImportacaoRequestDTO { ContaId = 10, Itens = itens };
+
+        Assert.Equal((4, 0), _service.Confirmar(pedido, MockHelper.Auth(), null));
+        Assert.Equal(new DateTime(2026, 12, 27, 10, 32, 0), _cenario.Transacoes.Dados[0].DataTransacao);
+        Assert.All(AnalisarPicPay().Itens, x => Assert.Equal("Já importado", x.Duplicado));
+        Assert.Equal((0, 4), _service.Confirmar(pedido, MockHelper.Auth(), null));
+    }
+
+    [Theory]
+    [InlineData(BancoExtrato.PicPay)]
+    [InlineData((BancoExtrato)99)]
+    public void Analisar_BancoErradoOuDesconhecido_LancaRegraNegocio(BancoExtrato banco)
+    {
+        Assert.Throws<RegraNegocioException>(() => _service.Analisar(
+            new AnalisarImportacaoRequestDTO { ContaId = 10, Banco = banco, Conteudo = "data;descricao;valor\n01/03/2026;Bar;-15,00\n" }, MockHelper.Auth()));
+    }
+
+    [Fact]
+    public void ListarBancos_TemUmLeitorPorBancoEOGenericoPrimeiro()
+    {
+        var bancos = _service.ListarBancos().Select(x => x.Id).ToList();
+
+        Assert.Equal(Enum.GetValues<BancoExtrato>().Order(), bancos.Order());
+        Assert.Equal(BancoExtrato.Outro, bancos[0]);
+    }
 
     [Theory]
     [InlineData("1.234,56", 1234.56)]
@@ -51,7 +114,7 @@ public class ImportacaoServiceTests
     [InlineData("150", 150)]
     public void LerValor_FormatosDeBanco(string texto, double esperado)
     {
-        Assert.Equal((decimal)esperado, LeitorExtrato.LerValor(texto));
+        Assert.Equal((decimal)esperado, LeituraExtrato.LerValor(texto));
     }
 
     [Fact]

@@ -7,6 +7,9 @@ public class ContaRequestDTO
     // Vazio no cadastro = 0; vazio na alteração = mantém o atual.
     public decimal? SaldoInicial { get; set; }
 
+    // Lançamentos antes deste dia não mudam o saldo; vazio = todos contam. Gravado junto com o SaldoInicial.
+    public DateOnly? SaldoDesde { get; set; }
+
     // Cartão de crédito. Só vale no cadastro: o tipo não muda depois.
     public bool Cartao { get; set; }
     public decimal? Limite { get; set; }

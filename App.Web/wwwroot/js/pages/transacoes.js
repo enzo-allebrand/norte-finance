@@ -53,6 +53,12 @@ $(function () {
     $('#listaTransacoes').on('click', '[data-editar]', function () {
         editar(Number($(this).data('editar')));
     });
+    $('#listaTransacoes').on('click', '[data-repetir]', function () {
+        const transacao = estado.transacoes.find(t => t.id === Number($(this).data('repetir')));
+        if (transacao) {
+            repetirLancamento(transacao, estado.contas, estado.categorias);
+        }
+    });
     $('#listaTransacoes').on('click', '[data-excluir]', function () {
         solicitarExclusao(Number($(this).data('excluir')));
     });
@@ -62,7 +68,7 @@ $(function () {
         aoFechar: renderizarLista
     });
 
-    carregarBaseETransacoes(obterParametroUrl('novo') === '1');
+    carregarBaseETransacoes(consumirParametroUrl('novo') === '1');
 });
 
 async function carregarBaseETransacoes(abrirFormulario) {
@@ -286,7 +292,9 @@ function solicitarExclusao(id) {
 }
 
 async function concluirAlteracao(retorno) {
-    mostrarAlerta('#alertas', 'success', retorno.message);
+    if (retorno.message) {
+        mostrarAlerta('#alertas', 'success', retorno.message);
+    }
     await atualizarContasELista();
 }
 

@@ -36,7 +36,8 @@ public class InscricaoPushRequestDTO
 }
 
 // Conteúdo da notificação, lido pelo wwwroot/sw.js. Não leva valores: aparece na tela bloqueada.
-public record NotificacaoPush(string Titulo, string Corpo, string Url);
+// UrlSemGastos: quando informada, a notificação ganha os botões "Registrar gasto" (Url) e "Não tive gastos".
+public record NotificacaoPush(string Titulo, string Corpo, string Url, string? UrlSemGastos = null);
 
 public enum ResultadoPush
 {

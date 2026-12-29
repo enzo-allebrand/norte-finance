@@ -137,4 +137,18 @@ public class PlanejamentoServiceTests
         Assert.Empty(painel.Categorias);
         Assert.Equal(6, painel.Meses.Count);
     }
+
+    [Fact]
+    public void Painel_SaldoDesde_MantemOSaldoDeHojeEReconstroiOAnterior()
+    {
+        _cenario.Corrente.SaldoDesde = new DateOnly(2026, 3, 10);
+        _cenario.Lancar(901, _cenario.Corrente, _cenario.Mercado, TipoTransacao.Despesa, 40m, new DateTime(2026, 3, 5));
+        _cenario.Lancar(902, _cenario.Corrente, _cenario.Salario, TipoTransacao.Receita, 10m, new DateTime(2026, 2, 5));
+        _cenario.Lancar(903, _cenario.Corrente, _cenario.Mercado, TipoTransacao.Despesa, 15m, new DateTime(2026, 3, 12));
+
+        var painel = _painel.Obter(3, MockHelper.Auth(), new DateOnly(2026, 3, 15));
+
+        // 100 em 10/03: antes dos 40 gastos eram 140, e antes dos 10 recebidos, 130.
+        Assert.Equal([130m, 140m, 85m], painel.Meses.Select(x => x.Saldo));
+    }
 }

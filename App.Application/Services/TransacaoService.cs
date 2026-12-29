@@ -246,7 +246,7 @@ public class TransacaoService : ITransacaoService
 
         if (transacao.TransferenciaId.HasValue)
         {
-            throw new RegraNegocioException("Não é possível editar uma transferência. Exclua e registre novamente.");
+            throw new RegraNegocioException("Este lançamento é uma transferência. Edite pela tela de transferência.");
         }
 
         var antes = JsonLog.Serializar(Resumo(transacao));
@@ -272,42 +272,69 @@ public class TransacaoService : ITransacaoService
         return dto;
     }
 
-    public void Excluir(int id, bool excluirPar, AuthData auth, string? ip)
+    public Guid Transferir(TransferenciaRequestDTO request, AuthData auth, string? ip)
     {
-        var transacao = BuscarDoUsuario(id, auth);
+        var dados = ValidarTransferencia(request, auth);
+        var transferenciaId = Guid.NewGuid();
+        var agora = DateTime.Now;
 
-        if (excluirPar && transacao.TransferenciaId.HasValue)
+        List<Transacao> lancamentos = [];
+        _unitOfWork.ExecuteExclusivo(auth.IdUsuario, () =>
         {
-            var transferenciaId = transacao.TransferenciaId.Value;
-            var par = _transacaoRepository
-                .Query(x => x.TransferenciaId == transferenciaId && x.UsuarioId == auth.IdUsuario)
-                .ToList();
+            var saida = new Transacao { Tipo = TipoTransacao.Despesa, TransferenciaId = transferenciaId, UsuarioId = auth.IdUsuario, DataCriacao = agora };
+            var entrada = new Transacao { Tipo = TipoTransacao.Receita, TransferenciaId = transferenciaId, UsuarioId = auth.IdUsuario, DataCriacao = agora };
+            AplicarTransferencia(saida, entrada, dados, dados.Data ?? Agora(), CategoriaDaTransferencia(request, auth), comSufixo: true);
+            lancamentos = [saida, entrada];
 
-            _transacaoRepository.RemoveRange(par);
+            // Um SaveChanges só: saída e entrada são gravadas juntas ou nenhuma.
+            _transacaoRepository.InsertRange(lancamentos);
+        });
 
-            _logService.InsereLog(auth, $"Excluiu a transferência {transferenciaId} (lançamentos {string.Join(", ", par.Select(x => x.Id))}).", ip,
-                antes: JsonLog.Serializar(par.Select(Resumo)));
-            return;
-        }
-
-        if (transacao.ParcelamentoId is { } parcelamentoId)
-        {
-            var parcelas = _transacaoRepository
-                .Query(x => x.ParcelamentoId == parcelamentoId && x.UsuarioId == auth.IdUsuario)
-                .ToList();
-            _transacaoRepository.RemoveRange(parcelas);
-            _logService.InsereLog(auth, $"Excluiu a compra parcelada {parcelamentoId} ({parcelas.Count} parcelas).", ip,
-                antes: JsonLog.Serializar(parcelas.Select(Resumo)));
-            return;
-        }
-
-        _transacaoRepository.Remove(transacao);
-
-        _logService.InsereLog(auth, $"Excluiu o lançamento {transacao.Id}.", ip,
-            antes: JsonLog.Serializar(Resumo(transacao)));
+        _logService.InsereLog(auth,
+            $"Transferiu {Valores.FormatarReais(dados.Valor)} da conta {dados.Origem.Id} ({dados.Origem.Descricao}) para a conta {dados.Destino.Id} ({dados.Destino.Descricao}). Transferência {transferenciaId}.",
+            ip, depois: JsonLog.Serializar(lancamentos.Select(Resumo)));
+        return transferenciaId;
     }
 
-    public Guid Transferir(TransferenciaRequestDTO request, AuthData auth, string? ip)
+    public TransferenciaDTO ObterTransferencia(Guid transferenciaId, AuthData auth)
+    {
+        var (saida, entrada) = BuscarTransferencia(transferenciaId, auth);
+        return new TransferenciaDTO
+        {
+            TransferenciaId = transferenciaId,
+            ContaOrigemId = saida.ContaId,
+            ContaDestinoId = entrada.ContaId,
+            CategoriaId = saida.CategoriaId,
+            Valor = saida.Valor,
+            Descricao = DescricaoSemSufixo(saida, entrada, auth) ?? saida.Descricao,
+            DataTransacao = saida.DataTransacao
+        };
+    }
+
+    public void AlterarTransferencia(Guid transferenciaId, TransferenciaRequestDTO request, AuthData auth, string? ip)
+    {
+        string? antes = null, depois = null;
+        _unitOfWork.ExecuteExclusivo(auth.IdUsuario, () =>
+        {
+            var (saida, entrada) = BuscarTransferencia(transferenciaId, auth);
+            antes = JsonLog.Serializar(new[] { Resumo(saida), Resumo(entrada) });
+
+            // Pagamento de fatura importado guarda a descrição do banco, sem complemento: continua assim.
+            var comSufixo = DescricaoSemSufixo(saida, entrada, auth) is not null;
+            var dados = ValidarTransferencia(request, auth, comSufixo ? TamanhoDescricaoTransferencia : TamanhoDescricao);
+            AplicarTransferencia(saida, entrada, dados, dados.Data ?? saida.DataTransacao, CategoriaDaTransferencia(request, auth), comSufixo);
+
+            _transacaoRepository.Update(saida);
+            _transacaoRepository.Update(entrada);
+            depois = JsonLog.Serializar(new[] { Resumo(saida), Resumo(entrada) });
+        });
+
+        _logService.InsereLog(auth, $"Alterou a transferência {transferenciaId}.", ip, antes: antes, depois: depois);
+    }
+
+    private record DadosTransferencia(Conta Origem, Conta Destino, decimal Valor, DateTime? Data, string Descricao);
+
+    private DadosTransferencia ValidarTransferencia(TransferenciaRequestDTO request, AuthData auth, int tamanhoDescricao = TamanhoDescricaoTransferencia)
     {
         if (!request.ContaOrigemId.HasValue || !request.ContaDestinoId.HasValue)
         {
@@ -320,16 +347,16 @@ public class TransacaoService : ITransacaoService
         }
 
         var valor = ValidarValor(request.Valor);
-        var data = ValidarData(request.DataTransacao) ?? Agora();
+        var data = ValidarData(request.DataTransacao);
 
-        var descricaoBase = request.Descricao?.Trim();
-        if (string.IsNullOrEmpty(descricaoBase))
+        var descricao = request.Descricao?.Trim();
+        if (string.IsNullOrEmpty(descricao))
         {
-            descricaoBase = DescricaoTransferenciaPadrao;
+            descricao = DescricaoTransferenciaPadrao;
         }
-        else if (descricaoBase.Length > TamanhoDescricaoTransferencia)
+        else if (descricao.Length > tamanhoDescricao)
         {
-            throw new RegraNegocioException($"A descrição da transferência deve ter no máximo {TamanhoDescricaoTransferencia} caracteres.");
+            throw new RegraNegocioException($"A descrição da transferência deve ter no máximo {tamanhoDescricao} caracteres.");
         }
 
         var origem = BuscarConta(request.ContaOrigemId.Value, auth, "Conta de origem não encontrada.");
@@ -339,53 +366,67 @@ public class TransacaoService : ITransacaoService
             throw new RegraNegocioException("Não é possível transferir a partir de um cartão de crédito.");
         }
 
-        var transferenciaId = Guid.NewGuid();
-        var agora = DateTime.Now;
+        return new DadosTransferencia(origem, destino, valor, data, descricao);
+    }
 
-        List<Transacao> lancamentos = [];
-        _unitOfWork.ExecuteExclusivo(auth.IdUsuario, () =>
+    // Chamar dentro de ExecuteExclusivo (pode criar a categoria).
+    private int CategoriaDaTransferencia(TransferenciaRequestDTO request, AuthData auth)
+        => request.CategoriaId is not { } id
+            ? CategoriaTransferencia(auth).Id
+            : _categoriaRepository.Query(x => x.Id == id && x.UsuarioId == auth.IdUsuario).FirstOrDefault()?.Id
+              ?? throw new RegraNegocioException("Categoria informada não encontrada.");
+
+    private static void AplicarTransferencia(Transacao saida, Transacao entrada, DadosTransferencia dados, DateTime data, int categoriaId, bool comSufixo)
+    {
+        saida.ContaId = dados.Origem.Id;
+        saida.Descricao = comSufixo ? DescricaoComSufixo(dados.Descricao, SufixoSaida(dados.Destino)) : dados.Descricao;
+        entrada.ContaId = dados.Destino.Id;
+        entrada.Descricao = comSufixo ? DescricaoComSufixo(dados.Descricao, SufixoEntrada(dados.Origem)) : dados.Descricao;
+        foreach (var ponta in new[] { saida, entrada })
         {
-            var categoria = request.CategoriaId is { } categoriaId
-                ? _categoriaRepository.Query(x => x.Id == categoriaId && x.UsuarioId == auth.IdUsuario).FirstOrDefault()
-                  ?? throw new RegraNegocioException("Categoria informada não encontrada.")
-                : CategoriaTransferencia(auth);
+            ponta.Valor = dados.Valor;
+            ponta.DataTransacao = data;
+            ponta.CategoriaId = categoriaId;
+        }
+    }
 
-            lancamentos =
-            [
-                new()
-                {
-                    Descricao = DescricaoComSufixo(descricaoBase, $" (para {destino.Descricao})"),
-                    Valor = valor,
-                    Tipo = TipoTransacao.Despesa,
-                    DataTransacao = data,
-                    TransferenciaId = transferenciaId,
-                    ContaId = origem.Id,
-                    CategoriaId = categoria.Id,
-                    UsuarioId = auth.IdUsuario,
-                    DataCriacao = agora
-                },
-                new()
-                {
-                    Descricao = DescricaoComSufixo(descricaoBase, $" (de {origem.Descricao})"),
-                    Valor = valor,
-                    Tipo = TipoTransacao.Receita,
-                    DataTransacao = data,
-                    TransferenciaId = transferenciaId,
-                    ContaId = destino.Id,
-                    CategoriaId = categoria.Id,
-                    UsuarioId = auth.IdUsuario,
-                    DataCriacao = agora
-                }
-            ];
+    private (Transacao Saida, Transacao Entrada) BuscarTransferencia(Guid transferenciaId, AuthData auth)
+    {
+        var pontas = _transacaoRepository.Query(x => x.TransferenciaId == transferenciaId && x.UsuarioId == auth.IdUsuario).ToList();
+        if (pontas.Count == 0)
+        {
+            throw new RegraNegocioException("Transferência não encontrada.");
+        }
 
-            // Um SaveChanges só: saída e entrada são gravadas juntas ou nenhuma.
-            _transacaoRepository.InsertRange(lancamentos);
-        });
+        var saida = pontas.FirstOrDefault(x => x.Tipo == TipoTransacao.Despesa);
+        var entrada = pontas.FirstOrDefault(x => x.Tipo == TipoTransacao.Receita);
+        return pontas.Count == 2 && saida is not null && entrada is not null
+            ? (saida, entrada)
+            : throw new RegraNegocioException("Esta transferência está incompleta. Exclua e registre novamente.");
+    }
 
-        _logService.InsereLog(auth,
-            $"Transferiu {Valores.FormatarReais(valor)} da conta {origem.Id} ({origem.Descricao}) para a conta {destino.Id} ({destino.Descricao}). Transferência {transferenciaId}.",
-            ip, depois: JsonLog.Serializar(lancamentos.Select(Resumo)));
-        return transferenciaId;
+    private static string SufixoSaida(Conta destino) => $" (para {destino.Descricao})";
+    private static string SufixoEntrada(Conta origem) => $" (de {origem.Descricao})";
+
+    // A descrição digitada, sem o complemento das pontas. Null = não tem complemento (veio da importação).
+    private string? DescricaoSemSufixo(Transacao saida, Transacao entrada, AuthData auth)
+    {
+        var sufixoSaida = SufixoSaida(BuscarConta(entrada.ContaId, auth, ContaService.MensagemNaoEncontrada));
+        var sufixoEntrada = SufixoEntrada(BuscarConta(saida.ContaId, auth, ContaService.MensagemNaoEncontrada));
+        if (saida.Descricao.EndsWith(sufixoSaida, StringComparison.Ordinal) && entrada.Descricao.EndsWith(sufixoEntrada, StringComparison.Ordinal))
+        {
+            return saida.Descricao[..^sufixoSaida.Length];
+        }
+
+        // Conta renomeada depois: o complemento tem o nome antigo.
+        var daSaida = AntesDoMarcador(saida.Descricao, " (para ");
+        return daSaida is not null && daSaida == AntesDoMarcador(entrada.Descricao, " (de ") ? daSaida : null;
+    }
+
+    private static string? AntesDoMarcador(string descricao, string marcador)
+    {
+        var posicao = descricao.LastIndexOf(marcador, StringComparison.Ordinal);
+        return posicao > 0 && descricao.EndsWith(')') ? descricao[..posicao] : null;
     }
 
     public List<SaldoAgregadoDTO> AgregarSaldos(int usuarioId)
@@ -393,8 +434,17 @@ public class TransacaoService : ITransacaoService
         var amanha = DateTime.Today.AddDays(1);
         return _transacaoRepository
             .Query(x => x.UsuarioId == usuarioId)
-            .GroupBy(x => new { x.ContaId, x.Tipo, Transferencia = x.TransferenciaId != null, Futuro = x.DataTransacao >= amanha })
-            .Select(g => new SaldoAgregadoDTO(g.Key.ContaId, g.Key.Tipo, g.Key.Transferencia, g.Sum(x => x.Valor), g.Key.Futuro))
+            .Join(_contaRepository.Query(x => x.UsuarioId == usuarioId), x => x.ContaId, x => x.Id, (x, conta) => new
+            {
+                x.ContaId,
+                x.Tipo,
+                x.Valor,
+                Transferencia = x.TransferenciaId != null,
+                Futuro = x.DataTransacao >= amanha,
+                AntesDoSaldo = conta.SaldoDesde != null && DateOnly.FromDateTime(x.DataTransacao) < conta.SaldoDesde
+            })
+            .GroupBy(x => new { x.ContaId, x.Tipo, x.Transferencia, x.Futuro, x.AntesDoSaldo })
+            .Select(g => new SaldoAgregadoDTO(g.Key.ContaId, g.Key.Tipo, g.Key.Transferencia, g.Sum(x => x.Valor), g.Key.Futuro, g.Key.AntesDoSaldo))
             .ToList();
     }
 
@@ -561,7 +611,8 @@ public class TransacaoService : ITransacaoService
             TotalParcelas = x.TotalParcelas
         };
 
-    private static object Resumo(Transacao x)
+    // Também usado pela exclusão.
+    internal static object Resumo(Transacao x)
         => new
         {
             x.Id,

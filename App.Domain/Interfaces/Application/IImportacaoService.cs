@@ -5,6 +5,9 @@ namespace App.Domain.Interfaces.Application;
 
 public interface IImportacaoService
 {
+    // O genérico (OFX ou CSV comum), que é o padrão, e os bancos com leitor próprio.
+    List<BancoExtratoDTO> ListarBancos();
+
     // Lê o arquivo, sugere categorias e aponta prováveis duplicados. Não grava nada.
     ImportacaoAnaliseDTO Analisar(AnalisarImportacaoRequestDTO request, AuthData auth);
 

@@ -112,6 +112,7 @@ function abrirFormulario(conta) {
     $('#btnSalvar').text(conta ? 'Salvar' : 'Cadastrar');
     $('#descricao').val(conta ? conta.descricao : '');
     $('#saldoInicial').val(conta ? conta.saldoInicial : 0);
+    $('#saldoDesde').val(conta ? conta.saldoDesde || '' : hojeIso());
     abrirModal('#modalConta');
 }
 
@@ -130,7 +131,7 @@ async function salvar() {
             diaFechamento: numeroOuNulo($('#diaFechamento').val()),
             diaVencimento: numeroOuNulo($('#diaVencimento').val())
         }
-        : { descricao, saldoInicial: numeroOuNulo($('#saldoInicial').val()) ?? 0 };
+        : { descricao, saldoInicial: numeroOuNulo($('#saldoInicial').val()) ?? 0, saldoDesde: $('#saldoDesde').val() || null };
     const id = contaEditandoId;
     await salvarNoModal({
         modal: '#modalConta',

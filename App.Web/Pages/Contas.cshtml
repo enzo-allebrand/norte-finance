@@ -54,16 +54,22 @@
                 <input type="text" id="descricao" maxlength="150" required placeholder="Ex.: Conta Corrente, Poupança, Carteira" />
             </label>
 
-            <label class="field" id="campoSaldoInicial">
-                <span>Saldo inicial (R$)</span>
-                <input type="number" class="input-amount num" id="saldoInicial" step="0.01" min="-9999999999.99" max="9999999999.99" />
-                <span class="field-hint">Saldo disponível antes dos lançamentos</span>
-            </label>
+            <div class="form-stack" id="campoSaldoInicial">
+                <label class="field">
+                    <span>Saldo (R$)</span>
+                    <input type="text" data-moeda="negativo" class="input-amount num" id="saldoInicial" placeholder="0,00" inputmode="numeric" autocomplete="off" />
+                </label>
+                <label class="field">
+                    <span>Saldo informado em</span>
+                    <input type="date" id="saldoDesde" />
+                    <span class="field-hint">Lançamentos antes desta data ficam no histórico e não mudam o saldo; a partir dela, mudam. Em branco, todos mudam.</span>
+                </label>
+            </div>
 
             <div class="form-stack" id="camposCartao" hidden>
                 <label class="field">
                     <span>Limite (R$)</span>
-                    <input type="number" class="num" id="limite" step="0.01" min="0" max="9999999999.99" inputmode="decimal" placeholder="Opcional" />
+                    <input type="text" data-moeda class="num" id="limite" placeholder="Opcional" inputmode="numeric" autocomplete="off" />
                 </label>
                 <div class="form-row-2">
                     <label class="field">

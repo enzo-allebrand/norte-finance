@@ -12,10 +12,12 @@ namespace App.Api.Controllers;
 public class TransacaoController : NorteFinanceControllerBase
 {
     private readonly ITransacaoService _service;
+    private readonly ILancamentoExclusaoService _exclusaoService;
 
-    public TransacaoController(ITransacaoService service)
+    public TransacaoController(ITransacaoService service, ILancamentoExclusaoService exclusaoService)
     {
         _service = service;
+        _exclusaoService = exclusaoService;
     }
 
     [HttpGet("Listar")]
@@ -39,8 +41,16 @@ public class TransacaoController : NorteFinanceControllerBase
     [HttpDelete("Excluir/{id:int}")]
     public ActionResult<RetornoApi> Excluir(int id, [FromQuery] bool excluirPar = true)
     {
-        _service.Excluir(id, excluirPar, ObterAuth(), ObterIp());
-        return Ok(RetornoApi.Sucesso(message: "Lançamento excluído com sucesso."));
+        var desfazerId = _exclusaoService.Excluir(id, excluirPar, ObterAuth(), ObterIp());
+        return Ok(RetornoApi.Sucesso(new { desfazerId }, "Lançamento excluído com sucesso."));
+    }
+
+    // desfazerId: devolvido por Excluir. Vale para a última exclusão, por alguns minutos.
+    [HttpPost("DesfazerExclusao/{desfazerId:guid}")]
+    public ActionResult<RetornoApi> DesfazerExclusao(Guid desfazerId)
+    {
+        _exclusaoService.Desfazer(desfazerId, ObterAuth(), ObterIp());
+        return Ok(RetornoApi.Sucesso(message: "Exclusão desfeita."));
     }
 
     [HttpPost("Transferir")]
@@ -48,5 +58,16 @@ public class TransacaoController : NorteFinanceControllerBase
     {
         var transferenciaId = _service.Transferir(request, ObterAuth(), ObterIp());
         return Ok(RetornoApi.Sucesso(new { transferenciaId }, "Transferência registrada com sucesso."));
+    }
+
+    [HttpGet("Transferencia/{transferenciaId:guid}")]
+    public ActionResult<RetornoApi> Transferencia(Guid transferenciaId)
+        => Ok(RetornoApi.Sucesso(_service.ObterTransferencia(transferenciaId, ObterAuth())));
+
+    [HttpPut("AlterarTransferencia/{transferenciaId:guid}")]
+    public ActionResult<RetornoApi> AlterarTransferencia(Guid transferenciaId, [FromBody] TransferenciaRequestDTO request)
+    {
+        _service.AlterarTransferencia(transferenciaId, request, ObterAuth(), ObterIp());
+        return Ok(RetornoApi.Sucesso(message: "Transferência atualizada com sucesso."));
     }
 }

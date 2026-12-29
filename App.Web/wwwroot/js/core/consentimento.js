@@ -34,6 +34,7 @@ $(function () {
                                     { name: 'NF-Token', domain: 'Sessão ou "Mantenha-me conectado"', desc: 'Mantém você conectado.' },
                                     { name: 'cc_cookie', domain: '6 meses', desc: 'Lembra que você já viu este aviso.' },
                                     { name: 'norte_theme', domain: 'Até limpar o navegador', desc: 'Tema claro ou escuro (fica só neste aparelho).' },
+                                    { name: 'norte_banco_extrato', domain: 'Até limpar o navegador', desc: 'Último banco escolhido na importação (fica só neste aparelho).' },
                                     { name: 'norte_hide_values', domain: 'Até limpar o navegador', desc: 'Ocultar valores no início (fica só neste aparelho).' },
                                     { name: 'norte_push_*', domain: 'Até limpar o navegador', desc: 'Lembretes ativados neste aparelho.' },
                                     { name: 'norte_destino, norte_pular_inicio', domain: 'Até fechar o navegador', desc: 'Voltar à tela certa depois de entrar e não repetir as boas-vindas.' }
