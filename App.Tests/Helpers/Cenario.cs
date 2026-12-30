@@ -25,6 +25,7 @@ public class Cenario
     public RepositorioFake<LancamentoFixo> Fixos { get; } = new();
     public RepositorioFake<ContaPagar> ContasPagar { get; } = new();
     public RepositorioFake<DiaSemGasto> DiasSemGasto { get; } = new();
+    public RepositorioFake<RegraCategoria> Regras { get; } = new();
 
     public Cenario()
     {

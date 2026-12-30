@@ -13,6 +13,9 @@ public class LembreteConfiguracao
     public TimeOnly Horario { get; set; }
     public DateOnly? UltimoEnvio { get; set; }
 
+    // false = não lembra no dia que já tem lançamento registrado ou a marca "Não tive gastos".
+    public bool LembrarSempre { get; set; } = true;
+
     // Controle de concorrência (xmin): a rotina e o usuário podem gravar ao mesmo tempo.
     public uint Versao { get; set; }
 }

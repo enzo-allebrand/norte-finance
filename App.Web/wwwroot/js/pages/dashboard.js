@@ -90,7 +90,7 @@ function htmlConta(conta) {
     return `
         <a href="${conta.cartao ? '/contas/fatura' : '/transacoes'}?contaId=${encodeURIComponent(conta.id)}" class="account-tile">
             <div class="account-tile-left">
-                <span class="account-tile-icon" aria-hidden="true">${conta.cartao ? ICONES.cartao : ICONES.conta}</span>
+                <span class="account-tile-icon" aria-hidden="true">${conta.cartao ? ICONES.cartao : conta.cofrinho ? ICONES.cofrinho : ICONES.conta}</span>
                 <div class="account-tile-info">
                     <span class="account-tile-name">${escaparHTML(conta.descricao)}</span>
                     <strong class="account-tile-balance num${negativo ? ' negative' : ''}">${escaparHTML(valorVisivel(conta.saldoAtual))}</strong>

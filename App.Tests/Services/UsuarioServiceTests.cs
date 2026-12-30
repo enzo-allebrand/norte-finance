@@ -29,7 +29,7 @@ public class UsuarioServiceTests
         var uow = MockHelper.CriarUnitOfWork();
         var transacoes = new TransacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, uow, log);
         _service = new UsuarioService(_usuarios, _cenario.Contas, new CodigoVerificacaoService(_codigos, _email),
-            new ContaService(_cenario.Contas, _cenario.Transacoes, _cenario.Fixos, transacoes, log),
+            new ContaService(_cenario.Contas, _cenario.Transacoes, _cenario.Fixos, transacoes, MockHelper.CriarUnitOfWork(), log),
             new CategoriaService(_cenario.Categorias, _cenario.Transacoes, _cenario.Fixos, _cenario.ContasPagar, new RepositorioFake<Orcamento>(), log),
             _inscricoes, _fila, new LimiteSolicitante(), uow, log);
     }

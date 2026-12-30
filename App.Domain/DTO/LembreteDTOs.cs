@@ -12,6 +12,9 @@ public class LembreteDTO
     // "HH:mm", horário de Brasília.
     public string Horario { get; set; } = string.Empty;
 
+    // Lembra mesmo no dia com lançamentos registrados.
+    public bool LembrarSempre { get; set; }
+
     // Aparelhos do próprio usuário: a tela compara com a inscrição do navegador atual.
     public List<string> Endpoints { get; set; } = [];
 }
@@ -20,6 +23,7 @@ public class LembreteRequestDTO
 {
     public bool Ativo { get; set; }
     public string? Horario { get; set; }
+    public bool LembrarSempre { get; set; } = true;
 }
 
 // Inscrição devolvida pelo navegador (PushSubscription).

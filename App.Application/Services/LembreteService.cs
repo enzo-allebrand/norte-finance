@@ -10,11 +10,14 @@ using App.Domain.Interfaces.Repositories;
 
 namespace App.Application.Services;
 
-// Lembrete diário de registrar os gastos, por Web Push. Sai todo dia no horário escolhido, exceto quando o dia
-// já foi marcado como "Não tive gastos" e não há conta vencendo.
+// Lembrete diário de registrar os gastos, por Web Push. Sai todo dia no horário escolhido. Com LembrarSempre
+// desligado, o dia já registrado só recebe aviso se houver conta a pagar.
 public class LembreteService : ILembreteService
 {
     public static readonly TimeOnly HorarioPadrao = new(20, 0);
+
+    // Antecedência do aviso de conta a pagar, além do dia do vencimento e das vencidas.
+    private static readonly int[] DiasDeAviso = [5, 3, 1];
     private const string MensagemIndisponivel = "As notificações não estão disponíveis neste servidor.";
     private const int MaximoAparelhos = 10;
 
@@ -22,6 +25,7 @@ public class LembreteService : ILembreteService
     private readonly IRepositoryBase<InscricaoPush> _inscricaoRepository;
     private readonly IRepositoryBase<DiaSemGasto> _diaSemGastoRepository;
     private readonly IRepositoryBase<ContaPagar> _contaPagarRepository;
+    private readonly IRepositoryBase<Transacao> _transacaoRepository;
     private readonly IPushSender _pushSender;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogService _logService;
@@ -32,6 +36,7 @@ public class LembreteService : ILembreteService
         IRepositoryBase<InscricaoPush> inscricaoRepository,
         IRepositoryBase<DiaSemGasto> diaSemGastoRepository,
         IRepositoryBase<ContaPagar> contaPagarRepository,
+        IRepositoryBase<Transacao> transacaoRepository,
         IPushSender pushSender,
         IUnitOfWork unitOfWork,
         ILogService logService,
@@ -41,6 +46,7 @@ public class LembreteService : ILembreteService
         _inscricaoRepository = inscricaoRepository;
         _diaSemGastoRepository = diaSemGastoRepository;
         _contaPagarRepository = contaPagarRepository;
+        _transacaoRepository = transacaoRepository;
         _pushSender = pushSender;
         _unitOfWork = unitOfWork;
         _logService = logService;
@@ -55,6 +61,7 @@ public class LembreteService : ILembreteService
             Disponivel = _pushSender.Configurado,
             ChavePublica = _pushSender.ChavePublica,
             Ativo = configuracao?.Ativo ?? false,
+            LembrarSempre = configuracao?.LembrarSempre ?? true,
             Horario = (configuracao?.Horario ?? HorarioPadrao).ToString("HH:mm", CultureInfo.InvariantCulture),
             Endpoints = _inscricaoRepository.Query(x => x.UsuarioId == auth.IdUsuario).Select(x => x.Endpoint).ToList()
         };
@@ -67,10 +74,10 @@ public class LembreteService : ILembreteService
             throw new RegraNegocioException("Informe um horário válido para o lembrete.");
         }
 
-        GravarConfiguracao(BuscarConfiguracao(auth.IdUsuario), request.Ativo, horario, auth, DateTime.Now);
+        GravarConfiguracao(BuscarConfiguracao(auth.IdUsuario), request.Ativo, horario, request.LembrarSempre, auth, DateTime.Now);
 
         _logService.InsereLog(auth, request.Ativo
-            ? $"Ligou o lembrete diário às {horario:HH\\:mm}."
+            ? $"Ligou o lembrete diário às {horario:HH\\:mm}{(request.LembrarSempre ? "" : ", só em dia sem lançamentos")}."
             : "Desligou o lembrete diário.", ip);
         return Obter(auth);
     }
@@ -111,7 +118,7 @@ public class LembreteService : ILembreteService
 
             if (BuscarConfiguracao(auth.IdUsuario) is null)
             {
-                GravarConfiguracao(null, true, HorarioPadrao, auth, DateTime.Now);
+                GravarConfiguracao(null, true, HorarioPadrao, true, auth, DateTime.Now);
             }
         });
 
@@ -176,7 +183,7 @@ public class LembreteService : ILembreteService
                     _configuracaoRepository.Update(configuracao);
                 });
 
-                var notificacao = MontarLembrete(configuracao.UsuarioId, hoje);
+                var notificacao = MontarLembrete(configuracao, hoje);
                 if (notificacao is null)
                 {
                     continue;
@@ -196,27 +203,62 @@ public class LembreteService : ILembreteService
         return avisados;
     }
 
-    // Uma notificação só por dia: as contas que vencem até amanhã entram no mesmo aviso. Sem valores nem nomes,
-    // porque aparece na tela bloqueada.
-    private NotificacaoPush? MontarLembrete(int usuarioId, DateOnly hoje)
+    // Uma notificação só por dia: as contas que vencem em 5, 3 ou 1 dia, hoje ou já vencidas entram no mesmo aviso.
+    // Sem valores nem nomes, porque aparece na tela bloqueada.
+    private NotificacaoPush? MontarLembrete(LembreteConfiguracao configuracao, DateOnly hoje)
     {
-        var semGastos = _diaSemGastoRepository.Query(x => x.UsuarioId == usuarioId && x.Data == hoje).Any();
-        var amanha = hoje.AddDays(1);
-        var vencendo = _contaPagarRepository
-            .Query(x => x.UsuarioId == usuarioId && x.TransacaoId == null && x.Vencimento <= amanha)
-            .Count();
-        var textoContas = vencendo == 1 ? "Você tem 1 conta vencida ou vencendo até amanhã."
-            : $"Você tem {vencendo} contas vencidas ou vencendo até amanhã.";
+        var usuarioId = configuracao.UsuarioId;
+        var diaRegistrado = DiaRegistrado(usuarioId, hoje);
+        var limite = hoje.AddDays(DiasDeAviso.Max());
+        var dias = _contaPagarRepository
+            .Query(x => x.UsuarioId == usuarioId && x.TransacaoId == null && x.Vencimento <= limite)
+            .Select(x => x.Vencimento)
+            .AsEnumerable()
+            .Select(x => x.DayNumber - hoje.DayNumber)
+            .Where(x => x <= 0 || DiasDeAviso.Contains(x))
+            .ToList();
+        var vencendo = dias.Count;
+        var textoContas = TextoContas(dias);
 
-        if (semGastos)
+        if (diaRegistrado && !configuracao.LembrarSempre)
         {
             return vencendo > 0 ? new NotificacaoPush("Contas a pagar", textoContas, "/contas-a-pagar") : null;
         }
 
         var agenda = $"/agenda?data={hoje.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+        if (diaRegistrado)
+        {
+            return new NotificacaoPush("Registrou todos os lançamentos de hoje?",
+                "Confira se não esqueceu nenhum." + (vencendo > 0 ? " " + textoContas : ""), agenda);
+        }
+
         return new NotificacaoPush("Como foram os gastos de hoje?",
             "Registre o que você gastou ou marque que não teve gastos." + (vencendo > 0 ? " " + textoContas : ""),
             agenda + "&novo=1", agenda + "&semGastos=1");
+    }
+
+    // Marca "Não tive gastos" ou lançamento do próprio usuário: transferência, fixo e parcela seguinte entram sozinhos.
+    private bool DiaRegistrado(int usuarioId, DateOnly dia)
+    {
+        var de = dia.ToDateTime(TimeOnly.MinValue);
+        var ate = de.AddDays(1);
+        return _diaSemGastoRepository.Query(x => x.UsuarioId == usuarioId && x.Data == dia).Any()
+               || _transacaoRepository.Query(x => x.UsuarioId == usuarioId && x.DataTransacao >= de && x.DataTransacao < ate
+                                                  && x.TransferenciaId == null && x.LancamentoFixoId == null
+                                                  && (x.Parcela == null || x.Parcela == 1)).Any();
+    }
+
+    // "Contas a pagar: 1 vencida, 2 vencem amanhã e 1 vence em 5 dias."
+    private static string TextoContas(List<int> dias)
+    {
+        var partes = dias.GroupBy(x => Math.Max(x, -1)).OrderBy(g => g.Key)
+            .Select(g => (Dias: g.Key, Quantidade: g.Count()))
+            .Select(x => x.Dias < 0
+                ? $"{x.Quantidade} {(x.Quantidade == 1 ? "vencida" : "vencidas")}"
+                : $"{x.Quantidade} {(x.Quantidade == 1 ? "vence" : "vencem")} {(x.Dias == 0 ? "hoje" : x.Dias == 1 ? "amanhã" : $"em {x.Dias} dias")}")
+            .ToList();
+        var texto = partes.Count > 1 ? string.Join(", ", partes[..^1]) + " e " + partes[^1] : string.Concat(partes);
+        return $"Contas a pagar: {texto}.";
     }
 
     private async Task<int> EnviarParaUsuario(int usuarioId, NotificacaoPush notificacao, CancellationToken cancellationToken)
@@ -237,13 +279,14 @@ public class LembreteService : ILembreteService
     private LembreteConfiguracao? BuscarConfiguracao(int usuarioId)
         => _configuracaoRepository.Query(x => x.UsuarioId == usuarioId).FirstOrDefault();
 
-    private void GravarConfiguracao(LembreteConfiguracao? existente, bool ativo, TimeOnly horario, AuthData auth, DateTime agora)
+    private void GravarConfiguracao(LembreteConfiguracao? existente, bool ativo, TimeOnly horario, bool lembrarSempre, AuthData auth, DateTime agora)
     {
         var configuracao = existente ?? new LembreteConfiguracao { UsuarioId = auth.IdUsuario };
         var mudouHorario = configuracao.Horario != horario;
         var hoje = DateOnly.FromDateTime(agora);
         configuracao.Ativo = ativo;
         configuracao.Horario = horario;
+        configuracao.LembrarSempre = lembrarSempre;
 
         // Horário que já passou começa a valer amanhã, em vez de disparar assim que salvar.
         if (horario <= TimeOnly.FromDateTime(agora))

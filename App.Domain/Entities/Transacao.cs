@@ -31,4 +31,11 @@ public class Transacao
 
     // Identificador do banco (FITID do OFX): evita importar o mesmo movimento duas vezes.
     public string? IdentificadorBanco { get; set; }
+
+    // Despesa registrada numa conta que guarda troco: o multiplicador da época, para refazer o troco se ela mudar.
+    public int? TrocoMultiplicador { get; set; }
+
+    // Nas duas pontas da transferência do troco: a despesa que o gerou.
+    public int? TrocoDeId { get; set; }
+    public Transacao? TrocoDe { get; set; }
 }

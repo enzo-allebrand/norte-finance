@@ -178,9 +178,21 @@ public class TransacaoService : ITransacaoService
             DataCriacao = DateTime.Now
         };
 
-        _transacaoRepository.Insert(transacao);
+        decimal? troco = null;
+        _unitOfWork.ExecuteExclusivo(auth.IdUsuario, () =>
+        {
+            var cofrinho = CofrinhoDoTroco(dados.Conta.Id, auth);
+            if (cofrinho is not null && Troco.SeAplica(transacao, dados.Conta, cofrinho))
+            {
+                transacao.TrocoMultiplicador = cofrinho.TrocoMultiplicador;
+            }
+
+            _transacaoRepository.Insert(transacao);
+            troco = GuardarTroco(transacao, dados.Conta, cofrinho, auth);
+        });
 
         var dto = Mapear(transacao, dados.Conta, dados.Categoria);
+        dto.Troco = troco;
         _logService.InsereLog(auth, $"Registrou o lançamento {transacao.Id} ({NomeTipo(transacao.Tipo)} de {Valores.FormatarReais(transacao.Valor)}).", ip,
             depois: JsonLog.Serializar(dto));
         return dto;
@@ -250,12 +262,17 @@ public class TransacaoService : ITransacaoService
         }
 
         var antes = JsonLog.Serializar(Resumo(transacao));
-        var dados = Validar(request, auth, transacao.DataTransacao);
+        var dados = Validar(request, auth, transacao.DataTransacao, transacao.ContaId);
 
         if (transacao.ParcelamentoId.HasValue && (dados.Conta.Id != transacao.ContaId || dados.Tipo != transacao.Tipo))
         {
             throw new RegraNegocioException("Não é possível mudar a conta ou o tipo de uma parcela. Exclua a compra e registre novamente.");
         }
+
+        // Só quem gerou troco ao ser registrado (importado e antigo não têm o multiplicador).
+        var refazerTroco = transacao.TrocoMultiplicador is not null
+                           && (transacao.Valor != dados.Valor || transacao.Tipo != dados.Tipo || transacao.ContaId != dados.Conta.Id
+                               || transacao.DataTransacao.Date != dados.Data.Date);
 
         transacao.Descricao = dados.Descricao;
         transacao.Valor = dados.Valor;
@@ -264,12 +281,50 @@ public class TransacaoService : ITransacaoService
         transacao.ContaId = dados.Conta.Id;
         transacao.CategoriaId = dados.Categoria.Id;
 
-        _transacaoRepository.Update(transacao);
+        decimal? troco = null;
+        _unitOfWork.ExecuteExclusivo(auth.IdUsuario, () =>
+        {
+            _transacaoRepository.Update(transacao);
+            if (refazerTroco)
+            {
+                _transacaoRepository.RemoveRange(_transacaoRepository
+                    .Query(x => x.TrocoDeId == transacao.Id && x.UsuarioId == auth.IdUsuario).ToList());
+                troco = GuardarTroco(transacao, dados.Conta, CofrinhoDoTroco(dados.Conta.Id, auth), auth);
+            }
+        });
 
         var dto = Mapear(transacao, dados.Conta, dados.Categoria);
+        dto.Troco = troco;
         _logService.InsereLog(auth, $"Alterou o lançamento {transacao.Id}.", ip,
             antes: antes, depois: JsonLog.Serializar(Resumo(transacao)));
         return dto;
+    }
+
+    private Conta? CofrinhoDoTroco(int contaId, AuthData auth)
+        => _contaRepository.Query(x => x.UsuarioId == auth.IdUsuario && x.TrocoContaId == contaId).FirstOrDefault();
+
+    // Chamar dentro de ExecuteExclusivo, com a despesa já gravada. Devolve o valor guardado (null = nenhum).
+    private decimal? GuardarTroco(Transacao despesa, Conta conta, Conta? cofrinho, AuthData auth)
+    {
+        if (cofrinho is null || despesa.TrocoMultiplicador is not { } multiplicador || !Troco.SeAplica(despesa, conta, cofrinho))
+        {
+            return null;
+        }
+
+        var valor = Troco.Calcular(despesa.Valor, multiplicador);
+        if (valor <= 0)
+        {
+            return null;
+        }
+
+        var transferenciaId = Guid.NewGuid();
+        var agora = DateTime.Now;
+        var saida = new Transacao { Tipo = TipoTransacao.Despesa, TransferenciaId = transferenciaId, TrocoDeId = despesa.Id, UsuarioId = auth.IdUsuario, DataCriacao = agora };
+        var entrada = new Transacao { Tipo = TipoTransacao.Receita, TransferenciaId = transferenciaId, TrocoDeId = despesa.Id, UsuarioId = auth.IdUsuario, DataCriacao = agora };
+        AplicarTransferencia(saida, entrada, new DadosTransferencia(conta, cofrinho, valor, null, "Troco guardado"),
+            despesa.DataTransacao, CategoriaTransferencia(auth).Id, comSufixo: true);
+        _transacaoRepository.InsertRange([saida, entrada]);
+        return valor;
     }
 
     public Guid Transferir(TransferenciaRequestDTO request, AuthData auth, string? ip)
@@ -366,6 +421,11 @@ public class TransacaoService : ITransacaoService
             throw new RegraNegocioException("Não é possível transferir a partir de um cartão de crédito.");
         }
 
+        if (origem.Tipo == TipoConta.Cofrinho && destino.Tipo == TipoConta.Cartao)
+        {
+            throw new RegraNegocioException("Resgate o dinheiro do cofrinho para uma conta antes de pagar a fatura.");
+        }
+
         return new DadosTransferencia(origem, destino, valor, data, descricao);
     }
 
@@ -450,7 +510,7 @@ public class TransacaoService : ITransacaoService
 
     private record DadosLancamento(string Descricao, decimal Valor, TipoTransacao Tipo, DateTime Data, Conta Conta, Categoria Categoria);
 
-    private DadosLancamento Validar(TransacaoRequestDTO request, AuthData auth, DateTime? dataAtual = null)
+    private DadosLancamento Validar(TransacaoRequestDTO request, AuthData auth, DateTime? dataAtual = null, int? contaAtualId = null)
     {
         var descricao = request.Descricao?.Trim() ?? string.Empty;
         if (descricao.Length == 0)
@@ -482,6 +542,12 @@ public class TransacaoService : ITransacaoService
         if (!categoria.Tipo.Aceita(tipo))
         {
             throw new RegraNegocioException("A categoria selecionada não é compatível com o tipo do lançamento.");
+        }
+
+        // O rendimento e o ajuste do cofrinho podem ser corrigidos no extrato, sem mudar de conta.
+        if (conta.Id != contaAtualId)
+        {
+            ContaService.RecusarCofrinho(conta);
         }
 
         // Sem data: agora no cadastro; na edição mantém a data que já estava.
@@ -589,7 +655,8 @@ public class TransacaoService : ITransacaoService
             CategoriaDescricao = x.Categoria!.Descricao,
             LancamentoFixoId = x.LancamentoFixoId,
             Parcela = x.Parcela,
-            TotalParcelas = x.TotalParcelas
+            TotalParcelas = x.TotalParcelas,
+            TemTroco = x.TrocoMultiplicador != null && x.Valor != Math.Ceiling(x.Valor)
         })
             .ToList();
 

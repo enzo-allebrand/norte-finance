@@ -36,8 +36,14 @@
   `App.Application/Extratos` e registro na DI; a tela lista sozinha (`Importacao/Bancos`). Peça ao usuário o layout (colunas e
   linhas de exemplo). CSV, data, valor e item saem de `LeituraExtrato`. `LeitorExtratoPadrao` é o genérico (OFX ou CSV comum).
 - **PicPay:** compra usa só o estabelecimento como descrição (serve à sugestão de categoria); os outros, "tipo - origem/destino".
-  Sem identificador no arquivo, usa data + hora + valor. "Troco guardado" entra como saída comum. O layout veio da descrição do
+  Sem identificador no arquivo, usa data + hora + valor. "Troco guardado" entra como saída comum (se o app já guardou o mesmo troco, vem como repetido). O layout veio da descrição do
   usuário, sem arquivo real: os nomes das colunas são reconhecidos por aproximação.
+- **Categoria automática** (`RegraCategoriaService.Categorizar`): regra ("descrição contém", a mais longa ganha), depois a
+  última categoria usada com a mesma descrição, depois a padrão (`CategoriaPadrao` no item). A padrão é uma `RegraCategoria` sem
+  texto. Cadastro em `/categorias`; "Criar regra" na conferência já vale para as outras linhas da tela.
+- **Hora:** não aparece em nenhuma tela. Continua gravada, só para manter a ordem do dia e reconhecer repetidos.
+- **Troco:** só `Incluir`/`Alterar` de despesa feita no app geram (conta a pagar paga também); importação, fixo e cartão, não.
+  Regras em `areas/cadastros/indice.md`.
 - **Pagamento de fatura na importação:** no lugar da categoria (`TransferenciaContaId`); grava as duas pontas, como em
   `Transferir`. "Inverter" refaz a análise na API, porque repetidos dependem do tipo.
 - **Repetidos na importação:** mesmo identificador do banco (`IdentificadorBanco`, OFX e PicPay; há banco que repete, por isso
@@ -46,6 +52,8 @@
 
 ## Pegadinhas
 
+- Ao remover a despesa, o EF zera em memória o `TrocoDeId` do troco dela: `Excluir` guarda e devolve o vínculo, senão o
+  "Desfazer" traz um troco solto. O repositório falso dos testes não reproduz isso; confira num PostgreSQL.
 - `UltimaOcorrencia` = data até onde já gerou: lançamento excluído pelo usuário não volta, e reativar não gera o
   período pausado. O índice único `(LancamentoFixoId, DataTransacao)` impede duplicar.
 - Excluir um fixo mantém os lançamentos e zera o `LancamentoFixoId` deles: passam a contar como digitados

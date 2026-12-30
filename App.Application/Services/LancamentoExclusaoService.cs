@@ -53,7 +53,10 @@ public class LancamentoExclusaoService : ILancamentoExclusaoService
                 .Query(x => x.UsuarioId == auth.IdUsuario && x.TransacaoId != null && ids.Contains(x.TransacaoId.Value))
                 .ToDictionary(x => x.Id, x => x.TransacaoId!.Value);
 
+            // Ao remover a despesa, o EF zera em memória o vínculo do troco com ela: o Desfazer precisa dele.
+            var trocos = lancamentos.Where(x => x.TrocoDeId is not null).Select(x => (Lancamento: x, x.TrocoDeId)).ToList();
             _transacaoRepository.RemoveRange(lancamentos);
+            trocos.ForEach(x => x.Lancamento.TrocoDeId = x.TrocoDeId);
         });
 
         _logService.InsereLog(auth, Descrever(lancamentos, excluirPar), ip,
@@ -81,6 +84,15 @@ public class LancamentoExclusaoService : ILancamentoExclusaoService
                 throw new RegraNegocioException("Não é possível desfazer: a conta a pagar deste lançamento já foi paga de novo.");
             }
 
+            // Só o troco foi excluído, e a despesa dele depois: volta como transferência comum.
+            foreach (var troco in lancamentos.Where(x => x.TrocoDeId is { } id && lancamentos.All(l => l.Id != id)))
+            {
+                if (!_transacaoRepository.Query(x => x.Id == troco.TrocoDeId && x.UsuarioId == auth.IdUsuario).Any())
+                {
+                    troco.TrocoDeId = null;
+                }
+            }
+
             foreach (var lancamento in lancamentos.Where(x => x.LancamentoFixoId is not null))
             {
                 // O fixo pode ter sido excluído depois: o lançamento volta sem o vínculo, como ficaria no extrato.
@@ -104,7 +116,7 @@ public class LancamentoExclusaoService : ILancamentoExclusaoService
             depois: JsonLog.Serializar(lancamentos.Select(TransacaoService.Resumo)));
     }
 
-    // O lançamento e os que saem com ele: a outra ponta da transferência ou as demais parcelas.
+    // O lançamento e os que saem com ele: a outra ponta da transferência, as demais parcelas ou o troco dela no cofrinho.
     private List<Transacao> BuscarJuntos(int id, bool excluirPar, AuthData auth)
     {
         var transacao = _transacaoRepository.Query(x => x.Id == id && x.UsuarioId == auth.IdUsuario).FirstOrDefault()
@@ -117,7 +129,8 @@ public class LancamentoExclusaoService : ILancamentoExclusaoService
 
         return transacao.ParcelamentoId is { } parcelamentoId
             ? _transacaoRepository.Query(x => x.ParcelamentoId == parcelamentoId && x.UsuarioId == auth.IdUsuario).ToList()
-            : [transacao];
+            // A despesa primeiro: o troco guardado no cofrinho aponta para ela.
+            : [transacao, .. _transacaoRepository.Query(x => x.TrocoDeId == id && x.UsuarioId == auth.IdUsuario).ToList()];
     }
 
     private void ValidarContasECategorias(List<Transacao> lancamentos, AuthData auth)

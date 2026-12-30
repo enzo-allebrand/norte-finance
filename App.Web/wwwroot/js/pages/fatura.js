@@ -71,7 +71,7 @@ async function abrirPagamento() {
     limparAlertas('#alertas');
     limparAlertas('#alertasModal');
     try {
-        const contas = contasSemCartao(await Conta_Listar());
+        const contas = contasSemCofrinho(contasSemCartao(await Conta_Listar()));
         if (contas.length === 0) {
             mostrarAlerta('#alertas', 'warning', 'Cadastre uma conta para pagar a fatura.');
             return;

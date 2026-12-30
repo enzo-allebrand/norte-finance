@@ -55,7 +55,7 @@ async function carregar(silencioso) {
             return;
         }
         estadoFixos.fixos = fixos;
-        estadoFixos.contas = contas;
+        estadoFixos.contas = contasSemCofrinho(contas);
         estadoFixos.categorias = categorias;
         $('#btnNovo').prop('disabled', false);
         renderizar();

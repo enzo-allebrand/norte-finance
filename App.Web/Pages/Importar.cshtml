@@ -10,7 +10,7 @@
     </div>
 </div>
 
-<p class="intro-texto">Escolha o banco e o arquivo do extrato. Nada é gravado antes de você conferir. O arquivo não fica guardado.</p>
+<p class="intro-texto">Escolha o banco e o arquivo do extrato. Nada é gravado antes de você conferir. O arquivo não fica guardado. As categorias se preenchem sozinhas pelas <a href="/categorias#automaticas">regras de categoria automática</a>.</p>
 
 <div id="alertas"></div>
 
@@ -57,7 +57,10 @@
     </div>
 </section>
 
+<partial name="_ModalRegraCategoria" />
+
 @section Scripts
 {
+    <script src="~/js/core/regras-categoria.js" asp-append-version="true"></script>
     <script src="~/js/pages/importar.js" asp-append-version="true"></script>
 }

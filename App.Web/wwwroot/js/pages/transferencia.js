@@ -1,13 +1,16 @@
-// Transferência entre contas: mostra o impacto nos saldos antes de confirmar. Query string aceita: id (edita a já registrada).
+// Transferência entre contas: mostra o impacto nos saldos antes de confirmar. Query string aceita: id (edita a já registrada),
+// origem e destino (contas já escolhidas).
 // null = nova.
 let transferenciaAtual = null;
 let contasTransferencia = [];
 let categoriasTransferencia = [];
+// Fora da tela: mantém a ordem do dia no extrato.
+let horaTransferencia = '';
 
 $(function () {
     const agora = agoraParaInput();
     $('#dataTransacao').val(agora.slice(0, 10));
-    $('#horaTransacao').val(agora.slice(11));
+    horaTransferencia = agora.slice(11);
 
     $('#btnInverter').on('click', function () {
         const destino = contaPorId($('#contaDestinoId').val());
@@ -65,7 +68,7 @@ async function carregarTransferencia(id) {
     $('#valor').val(t.valor);
     $('#descricao').val(t.descricao);
     $('#dataTransacao').val(t.dataTransacao.slice(0, 10));
-    $('#horaTransacao').val(t.dataTransacao.slice(11, 16));
+    horaTransferencia = t.dataTransacao.slice(11, 16);
     mostrarDetalhes(true);
     await carregarDados();
 }
@@ -97,8 +100,10 @@ function renderizarFormulario() {
         return;
     }
 
-    const atual = transferenciaAtual || {};
-    const origem = $('#contaOrigemId').val() || atual.contaOrigemId || origens[0].id;
+    const pedida = (chave, lista) => (lista.find(c => String(c.id) === obterParametroUrl(chave)) || {}).id;
+    const atual = transferenciaAtual || { contaOrigemId: pedida('origem', origens), contaDestinoId: pedida('destino', contasTransferencia) };
+    const origem = $('#contaOrigemId').val() || atual.contaOrigemId
+        || (origens.find(c => c.id !== atual.contaDestinoId) || origens[0]).id;
     const destino = $('#contaDestinoId').val() || atual.contaDestinoId || contasTransferencia.find(c => c.id !== Number(origem)).id;
     $('#contaOrigemId').html(htmlOpcoesContasComSaldo(origens)).val(String(origem));
     $('#contaDestinoId').html(htmlOpcoesContasComSaldo(contasTransferencia)).val(String(destino));
@@ -191,7 +196,7 @@ async function transferir() {
         categoriaId: numeroOuNulo($('#categoriaId').val()),
         valor,
         descricao: $('#descricao').val().trim() || 'Transferência entre contas',
-        dataTransacao: dataHoraParaApi($('#dataTransacao').val(), $('#horaTransacao').val())
+        dataTransacao: dataHoraParaApi($('#dataTransacao').val(), horaTransferencia)
     };
 
     limparAlertas('#alertas');

@@ -1,0 +1,12 @@
+@* Visualizador de PDF dentro do app (js/core/visualizador-pdf.js): no iPhone, o app da tela de início não abre outra aba. *@
+<div class="modal-backdrop pdf-visualizador" id="modalPdf" role="dialog" aria-modal="true" aria-labelledby="tituloModalPdf" hidden>
+    <div class="modal-dialog" tabindex="-1">
+        <partial name="_ModalTopo" model='("tituloModalPdf", "Extrato em PDF")' />
+        <div id="alertasPdf"></div>
+        <div class="pdf-paginas" id="paginasPdf" tabindex="0" aria-label="Páginas do PDF"></div>
+        <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="btnCompartilharPdf" hidden>Compartilhar</button>
+            <button type="button" class="btn btn-primary" id="btnSalvarPdf">Salvar</button>
+        </div>
+    </div>
+</div>

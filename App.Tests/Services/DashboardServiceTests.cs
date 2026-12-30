@@ -17,7 +17,7 @@ public class DashboardServiceTests
     {
         var log = Substitute.For<ILogService>();
         var transacaoService = new TransacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, MockHelper.CriarUnitOfWork(), log);
-        var contaService = new ContaService(_cenario.Contas, _cenario.Transacoes, _cenario.Fixos, transacaoService, log);
+        var contaService = new ContaService(_cenario.Contas, _cenario.Transacoes, _cenario.Fixos, transacaoService, MockHelper.CriarUnitOfWork(), log);
         var contaPagar = new ContaPagarService(_cenario.ContasPagar, _cenario.Categorias, transacaoService, MockHelper.CriarUnitOfWork(), log);
         var orcamento = new OrcamentoService(_orcamentos, _cenario.Categorias, _cenario.Transacoes, log);
         _service = new DashboardService(contaService, transacaoService, contaPagar, orcamento);
@@ -48,7 +48,7 @@ public class DashboardServiceTests
         var transacaoService = Substitute.For<ITransacaoService>();
         transacaoService.AgregarSaldos(Cenario.Usuario).Returns([]);
         transacaoService.ListarUltimas(Arg.Any<App.Domain.DTO.Auth.AuthData>(), Arg.Any<int>()).Returns([]);
-        var contaService = new ContaService(_cenario.Contas, _cenario.Transacoes, _cenario.Fixos, transacaoService, Substitute.For<ILogService>());
+        var contaService = new ContaService(_cenario.Contas, _cenario.Transacoes, _cenario.Fixos, transacaoService, MockHelper.CriarUnitOfWork(), Substitute.For<ILogService>());
 
         var contaPagar = Substitute.For<IContaPagarService>();
         var orcamento = Substitute.For<IOrcamentoService>();

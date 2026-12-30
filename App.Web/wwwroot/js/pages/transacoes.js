@@ -263,7 +263,7 @@ function renderizarLista() {
     $('#vazio').oculto(!vazio);
     $('#btnLimparFiltrosVazio').oculto(!temQualquerFiltro());
     $('#btnRegistrarVazio').oculto(temQualquerFiltro());
-    $('#listaTransacoes').oculto(vazio).html(lista.map(t => htmlLinhaLancamento(t, formatarDataHora(t.dataTransacao))).join(''));
+    $('#listaTransacoes').oculto(vazio).html(lista.map(t => htmlLinhaLancamento(t, formatarData(t.dataTransacao))).join(''));
 }
 
 /* ===== Novo, editar e excluir (formulário em js/core/lancamentos.js) ===== */

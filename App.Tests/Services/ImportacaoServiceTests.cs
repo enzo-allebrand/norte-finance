@@ -35,6 +35,7 @@ public class ImportacaoServiceTests
         var log = Substitute.For<ILogService>();
         var transacoes = new TransacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, MockHelper.CriarUnitOfWork(), log);
         _service = new ImportacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, transacoes,
+            new RegraCategoriaService(_cenario.Regras, _cenario.Categorias, transacoes, MockHelper.CriarUnitOfWork(), log),
             [new LeitorExtratoPadrao(), new LeitorExtratoPicPay()], MockHelper.CriarUnitOfWork(), log);
     }
 

@@ -18,4 +18,12 @@ public class ContaSaldoDTO
     public decimal? LimiteDisponivel { get; set; }
     public int? DiaFechamento { get; set; }
     public int? DiaVencimento { get; set; }
+
+    public bool Cofrinho { get; set; }
+    public decimal? PercentualCdi { get; set; }
+    public int? TrocoContaId { get; set; }
+    public int? TrocoMultiplicador { get; set; }
+
+    // Só em Listar.
+    public decimal RendimentoMes { get; set; }
 }

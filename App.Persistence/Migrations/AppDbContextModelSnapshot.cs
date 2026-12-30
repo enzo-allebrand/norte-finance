@@ -124,6 +124,17 @@ namespace App.Persistence.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
 
+                    b.Property<decimal?>("PercentualCdi")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)");
+
+                    b.Property<DateOnly?>("RendimentoAte")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("RendimentoPendente")
+                        .HasPrecision(18, 10)
+                        .HasColumnType("numeric(18,10)");
+
                     b.Property<DateOnly?>("SaldoDesde")
                         .HasColumnType("date");
 
@@ -134,10 +145,19 @@ namespace App.Persistence.Migrations
                     b.Property<int>("Tipo")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("TrocoContaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TrocoMultiplicador")
+                        .HasColumnType("integer");
+
                     b.Property<int>("UsuarioId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TrocoContaId")
+                        .IsUnique();
 
                     b.HasIndex("UsuarioId");
 
@@ -351,6 +371,9 @@ namespace App.Persistence.Migrations
                     b.Property<TimeOnly>("Horario")
                         .HasColumnType("time without time zone");
 
+                    b.Property<bool>("LembrarSempre")
+                        .HasColumnType("boolean");
+
                     b.Property<DateOnly?>("UltimoEnvio")
                         .HasColumnType("date");
 
@@ -496,6 +519,60 @@ namespace App.Persistence.Migrations
                     b.ToTable("Orcamento");
                 });
 
+            modelBuilder.Entity("App.Domain.Entities.RegraCategoria", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CategoriaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Texto")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("TipoPadrao")
+                        .HasMaxLength(1)
+                        .HasColumnType("character varying(1)");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoriaId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("RegraCategoria");
+                });
+
+            modelBuilder.Entity("App.Domain.Entities.TaxaCdi", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("Data")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(12, 8)
+                        .HasColumnType("numeric(12,8)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Data")
+                        .IsUnique();
+
+                    b.ToTable("TaxaCdi");
+                });
+
             modelBuilder.Entity("App.Domain.Entities.Transacao", b =>
                 {
                     b.Property<int>("Id")
@@ -545,6 +622,12 @@ namespace App.Persistence.Migrations
                     b.Property<Guid?>("TransferenciaId")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("TrocoDeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TrocoMultiplicador")
+                        .HasColumnType("integer");
+
                     b.Property<int>("UsuarioId")
                         .HasColumnType("integer");
 
@@ -559,6 +642,8 @@ namespace App.Persistence.Migrations
                     b.HasIndex("ParcelamentoId");
 
                     b.HasIndex("TransferenciaId");
+
+                    b.HasIndex("TrocoDeId");
 
                     b.HasIndex("ContaId", "IdentificadorBanco");
 
@@ -640,11 +725,18 @@ namespace App.Persistence.Migrations
 
             modelBuilder.Entity("App.Domain.Entities.Conta", b =>
                 {
+                    b.HasOne("App.Domain.Entities.Conta", "TrocoConta")
+                        .WithMany()
+                        .HasForeignKey("TrocoContaId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("App.Domain.Entities.Usuario", "Usuario")
                         .WithMany()
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("TrocoConta");
 
                     b.Navigation("Usuario");
                 });
@@ -754,6 +846,25 @@ namespace App.Persistence.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("App.Domain.Entities.RegraCategoria", b =>
+                {
+                    b.HasOne("App.Domain.Entities.Categoria", "Categoria")
+                        .WithMany()
+                        .HasForeignKey("CategoriaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("App.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Categoria");
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("App.Domain.Entities.Transacao", b =>
                 {
                     b.HasOne("App.Domain.Entities.Categoria", "Categoria")
@@ -773,6 +884,11 @@ namespace App.Persistence.Migrations
                         .HasForeignKey("LancamentoFixoId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("App.Domain.Entities.Transacao", "TrocoDe")
+                        .WithMany()
+                        .HasForeignKey("TrocoDeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("App.Domain.Entities.Usuario", "Usuario")
                         .WithMany()
                         .HasForeignKey("UsuarioId")
@@ -784,6 +900,8 @@ namespace App.Persistence.Migrations
                     b.Navigation("Conta");
 
                     b.Navigation("LancamentoFixo");
+
+                    b.Navigation("TrocoDe");
 
                     b.Navigation("Usuario");
                 });

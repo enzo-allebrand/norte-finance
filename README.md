@@ -41,16 +41,16 @@ Produção: **https://financeiro.enzoallebrand.dev.br**
 | **Início** (`/`) | Saldo total, entradas e saídas (sem contar transferências), barra de proporção, saldo de cada conta, as 8 últimas movimentações e o que precisa de atenção (contas vencendo e limites perto do fim). Botão para ocultar os valores (fica salvo no navegador). |
 | **Extrato** (`/transacoes`) | Lista de lançamentos com busca, filtro por tipo (entradas/saídas), conta, categoria e período, chips dos filtros ativos e resumo do que está filtrado. Novo lançamento (com "Salvar e adicionar outro" e categoria sugerida pela descrição), edição e exclusão. Vai até hoje; "Futuros" mostra as próximas parcelas. Aceita `?contaId=`, `?categoriaId=` e `?novo=1`. |
 | **Agenda** (`/agenda`) | Calendário do mês com o total gasto em cada dia e os lançamentos do dia escolhido. Registra, edita e exclui gastos de qualquer dia, inclusive antigos; mostra os fixos já lançados e os **previstos**; "Não tive gastos" marca o dia sem criar lançamento. Aceita `?data=aaaa-mm-dd`. |
-| **Importar** (`/importar`) | Lê o extrato do banco escolhido (PicPay em CSV, ou qualquer outro em OFX ou CSV comum), sugere categorias, aponta os repetidos, trata pagamento de fatura como transferência e só grava depois da conferência. O arquivo não fica guardado. |
+| **Importar** (`/importar`) | Lê o extrato do banco escolhido (PicPay em CSV, ou qualquer outro em OFX ou CSV comum), preenche a categoria pelas suas regras, pelo histórico ou pela categoria padrão, aponta os repetidos, trata pagamento de fatura como transferência e só grava depois da conferência. O arquivo não fica guardado. |
 | **Painel** (`/painel`) | Gráficos: gasto acumulado comparado ao mês anterior, entradas e saídas por mês, gastos por categoria, maiores gastos e limites. **Gasto estimado** de cada mês (até 24 à frente): fixos, fatura que vence no mês e contas a pagar. Períodos de 1, 3, 6 e 12 meses. |
 | **Contas a pagar** (`/contas-a-pagar`) | Boletos e contas com vencimento, avulsos ou mensais. "Pagar" cria o lançamento e, nas mensais, a conta do mês seguinte. |
 | **Limites** (`/orcamento`) | Limite mensal de gastos por categoria, com aviso a partir de 80%. |
 | **Lembretes** (`/lembretes`) | Lembrete diário por notificação no celular ou computador, com horário por usuário, vários aparelhos, envio de teste e instruções para instalar o app (Android e iPhone). |
 | **Transferir** (`/transferencia`) | Transferência entre duas contas com prévia do saldo de cada uma antes de confirmar e aviso de saldo negativo. Descrição, categoria e data opcionais. |
-| **Contas** (`/contas`) | Cartões com saldo atual, entradas/saídas da conta e total geral. Cadastro, edição (nome e saldo inicial) e exclusão. Também cadastra **cartões de crédito** (limite, fechamento e vencimento), com fatura por mês e pagamento em `/contas/fatura`. |
-| **Categorias** (`/categorias`) | Categorias por natureza (Receita, Despesa ou Ambos), com contagem por tipo. Cadastro, edição e exclusão. |
+| **Contas** (`/contas`) | Cartões com saldo atual, entradas/saídas da conta e total geral. Cadastro, edição (nome e saldo inicial) e exclusão. Também cadastra **cartões de crédito** (limite, fechamento e vencimento), com fatura por mês e pagamento em `/contas/fatura`, e **cofrinhos** (rendimento pelo CDI, troco automático e ajuste de saldo). |
+| **Categorias** (`/categorias`) | Categorias por natureza (Receita, Despesa ou Ambos), com contagem por tipo. Cadastro, edição e exclusão. Regras de categoria automática para a importação. |
 | **Lançamentos fixos** (`/fixos`) | Receitas/despesas que se repetem e entram sozinhas no extrato: todo dia N do mês, todo N-ésimo dia útil, todo último dia útil ou toda semana. Prévia das próximas 3 datas no formulário, pausar/reativar, data de término opcional. |
-| **Relatório** (`/relatorio`) | Relatório do extrato com os mesmos filtros (atalhos de período, conta, categoria, tipo, busca, sem transferências): totais, barras por categoria, mês a mês, por dia (com os dias sem gastos) e lista. **Imprimir / salvar PDF** pelo navegador e **exportar CSV** (Excel em português). O botão "Relatório" do extrato abre com os filtros atuais. |
+| **Relatório** (`/relatorio`) | Relatório do extrato com os mesmos filtros (atalhos de período, conta, categoria, tipo, busca, sem transferências): totais, barras por categoria, mês a mês, por dia (com os dias sem gastos) e lista. **PDF** com visualização, salvar e compartilhar (inclusive no app da Tela de Início do iPhone) e **exportar CSV** (Excel em português). O botão "Relatório" do extrato abre com os filtros atuais. |
 | **Minha conta** (`/minha-conta`) | Troca de senha, que desconecta os outros aparelhos. |
 | **Política de privacidade** (`/politica-privacidade`) | Pública. O aviso de cookies aparece na primeira visita. |
 
@@ -78,8 +78,12 @@ Regras de negócio principais:
 - **Agenda:** é o extrato visto por dia (sem transferências); o que se registra nela afeta o saldo e o relatório.
   Fixo previsto não é gravado nem somado. "Não tive gastos" é recusado se houver despesa digitada no dia, e uma
   despesa digitada depois prevalece sobre a marca.
-- **Lembrete:** sai todos os dias no horário escolhido (Brasília, padrão 20:00), exceto no dia já marcado como "Não
-  tive gastos". No máximo um por dia.
+- **Cofrinho:** conta que rende um percentual do CDI (taxa diária do Banco Central, valor bruto, sem IR nem IOF) e pode
+  guardar o troco das despesas registradas no app: R$ 29,90 com 5x guarda R$ 0,50. Extrato importado, lançamento fixo e
+  compra no cartão não geram troco.
+- **Contas a pagar no lembrete:** 5, 3 e 1 dia antes, no vencimento e depois dele, até pagar.
+- **Lembrete:** sai todos os dias no horário escolhido (Brasília, padrão 20:00), no máximo um por dia. A opção "Lembrar
+  mesmo com lançamentos registrados", desmarcada, dispensa o dia já registrado ou marcado como "Não tive gastos".
 - Valores com no máximo 2 casas decimais e até R$ 9.999.999.999,99.
 - Cada usuário só vê e altera os próprios dados: toda consulta filtra pelo usuário do token (o id nunca vem
   do corpo da requisição).
@@ -106,8 +110,8 @@ Mesma divisão de projetos do Portal do Servidor:
 ```
 NorteFinance.sln
 ├── App.Api            Web API: controllers finas, JWT (emissão/validação), filtros de erro e de renovação
-│                      de token, rate limit, CORS, health check, LancamentoFixoWorker (rotina horária) e
-│                      LembreteWorker (lembretes, a cada 30 s).
+│                      de token, rate limit, CORS, health check, LancamentoFixoWorker e CofrinhoWorker
+│                      (rotinas horárias) e LembreteWorker (lembretes, a cada 30 s).
 │                      Program.cs roda as migrations no boot.
 ├── App.Application    Services com as regras de negócio (um por domínio) + LogService/LogErroService.
 │                      Registro em DependencyInjectionConfig.cs.
@@ -150,14 +154,16 @@ Browser ── App.Web (Razor Page estática + JS) ──fetch──▶ App.Api
 | :--- | :--- |
 | `Usuario` | `Id`, `Nome` (120), `Email` (180, único, minúsculo), `SenhaHash`, `EmailConfirmado`, `VersaoSessao`, `DataCriacao` |
 | `CodigoVerificacao` | `UsuarioId`, `Finalidade` (confirmar e-mail ou recuperar senha), `CodigoHash`, `EnviadoEm`, `ExpiraEm`, `Tentativas`, `InicioJanela`, `EnviosNaJanela` |
-| `Conta` | `Id`, `Descricao` (150), `SaldoInicial` numeric(12,2), `Tipo` (1 conta, 2 cartão), `Limite`, `DiaFechamento`, `DiaVencimento`, `UsuarioId`, `DataCriacao` |
+| `Conta` | `Id`, `Descricao` (150), `SaldoInicial` numeric(12,2), `Tipo` (1 conta, 2 cartão, 3 cofrinho), `Limite`, `DiaFechamento`, `DiaVencimento`, `PercentualCdi`, `RendimentoAte`, `RendimentoPendente`, `TrocoContaId`, `TrocoMultiplicador`, `UsuarioId`, `DataCriacao` |
 | `Categoria` | `Id`, `Descricao` (150), `Tipo` (`R`/`D`/`A`), `UsuarioId` |
 | `Transacao` | `Id`, `Descricao` (500), `Valor` numeric(12,2), `Tipo` (`R`/`D`), `DataTransacao` (timestamp sem fuso), `TransferenciaId` (uuid), `LancamentoFixoId` (FK `SET NULL`), `ParcelamentoId`, `Parcela`, `TotalParcelas`, `IdentificadorBanco`, `ContaId`, `CategoriaId`, `UsuarioId`, `DataCriacao` |
+| `RegraCategoria` | `Id`, `Texto` (vazio = categoria padrão), `CategoriaId`, `UsuarioId` |
+| `TaxaCdi` | Taxa diária do CDI publicada pelo Banco Central |
 | `LancamentoFixo` | `Id`, `Descricao`, `Valor`, `Tipo`, `ContaId`, `CategoriaId`, `Regra` (1 dia do mês, 2 n-ésimo dia útil, 3 último dia útil, 4 semanal), `Dia`, `DataInicio`, `DataFim`, `UltimaOcorrencia` (gerado até), `Ativo`, `UsuarioId` |
 | `ContaPagar` | `Id`, `Descricao`, `Valor`, `Vencimento`, `Mensal`, `DiaVencimento`, `ProximaGerada`, `CategoriaId`, `TransacaoId` (preenchido = paga), `UsuarioId` |
 | `Orcamento` | `Id`, `CategoriaId`, `Valor`, `UsuarioId` |
 | `DiaSemGasto` | `Id`, `UsuarioId`, `Data` (único por usuário), `DataCriacao` — marca "Não tive gastos" |
-| `LembreteConfiguracao` | `Id`, `UsuarioId` (único), `Ativo`, `Horario`, `UltimoEnvio` |
+| `LembreteConfiguracao` | `Id`, `UsuarioId` (único), `Ativo`, `Horario`, `LembrarSempre`, `UltimoEnvio` |
 | `InscricaoPush` | `Id`, `UsuarioId`, `Endpoint` (único), `P256dh`, `Auth`, `DataCriacao` — aparelho que recebe notificações |
 | `LogErro` | Erros reais com código (`Codigo` único), rota, parâmetros mascarados e stack trace |
 | `LogOperacoes` | Auditoria: usuário, descrição, IP, `Antes`/`Depois` (JSON mascarado) |
@@ -188,13 +194,17 @@ Todas as respostas usam o envelope `RetornoApi`:
 | GET | `/Usuario/Autenticado` | logado | Usuário da sessão |
 | GET | `/Dashboard/Resumo` | logado | Saldo geral, totais, contas e últimas movimentações |
 | GET | `/Conta/Listar` | logado | Contas com saldo apurado |
-| POST | `/Conta/Incluir` | logado | `{ descricao, saldoInicial }` ou `{ descricao, cartao: true, limite?, diaFechamento, diaVencimento }` |
+| POST | `/Conta/Incluir` | logado | `{ descricao, saldoInicial }` ou `{ descricao, cartao: true, limite?, diaFechamento, diaVencimento }` ou `{ descricao, saldoInicial, cofrinho: true, percentualCdi?, trocoContaId?, trocoMultiplicador? }` |
+| POST | `/Conta/AjustarCofrinho/{id}` | logado | `{ saldo }`: lança a diferença |
 | PUT | `/Conta/Alterar/{id}` | logado | `{ descricao, saldoInicial? }` |
 | DELETE | `/Conta/Excluir/{id}` | logado | Bloqueado se houver lançamentos |
 | GET | `/Categoria/Listar` | logado | |
 | POST | `/Categoria/Incluir` | logado | `{ descricao, tipo: "R" \| "D" \| "A" }` |
 | PUT | `/Categoria/Alterar/{id}` | logado | |
 | DELETE | `/Categoria/Excluir/{id}` | logado | Bloqueado se houver lançamentos |
+| GET | `/RegraCategoria/Listar` | logado | Regras e categorias padrão |
+| POST / PUT / DELETE | `/RegraCategoria/Incluir`, `/Alterar/{id}`, `/Excluir/{id}` | logado | `{ texto, categoriaId }` |
+| PUT | `/RegraCategoria/SalvarPadrao` | logado | `{ padraoDespesaId?, padraoReceitaId? }` |
 | GET | `/Transacao/Listar` | logado | Query: `contaId`, `categoriaId`, `tipo`, `dataInicio`, `dataFim` (`aaaa-mm-dd`), `busca`, `semTransferencias`, `semFuturos`, `pagina`, `tamanho` → itens e totais do filtro |
 | GET | `/Transacao/Sugestoes` | logado | Categoria e conta usadas em cada descrição recente |
 | POST | `/Transacao/Incluir` | logado | `{ descricao, valor, tipo, dataTransacao?, contaId, categoriaId, parcelas? }` |
@@ -226,7 +236,7 @@ Todas as respostas usam o envelope `RetornoApi`:
 | POST | `/Agenda/MarcarSemGastos` | logado | `{ data }` — até hoje e sem despesa digitada no dia |
 | DELETE | `/Agenda/DesmarcarSemGastos/{data}` | logado | |
 | GET | `/Lembrete/Obter` | logado | Configuração, chave pública VAPID e aparelhos do usuário |
-| PUT | `/Lembrete/Salvar` | logado | `{ ativo, horario: "HH:mm" }` |
+| PUT | `/Lembrete/Salvar` | logado | `{ ativo, horario: "HH:mm", lembrarSempre }` |
 | POST | `/Lembrete/InscreverAparelho` | logado | `{ endpoint, p256dh, auth }` (PushSubscription do navegador) |
 | POST | `/Lembrete/RemoverAparelho` | logado | `{ endpoint }` |
 | POST | `/Lembrete/EnviarTeste` | logado | Notificação de teste para os aparelhos do usuário |

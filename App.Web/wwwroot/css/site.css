@@ -1638,6 +1638,15 @@ a.feed-title:hover {
     white-space: normal;
   }
 
+  .feed-title-line {
+    flex-wrap: wrap;
+  }
+
+  .feed-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .feed-row {
     padding: 0.82rem 0.95rem;
     gap: 0.65rem;
@@ -2813,14 +2822,6 @@ a.user-pill {
   outline-offset: 2px;
 }
 
-.mais-opcoes summary {
-  cursor: pointer;
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--muted);
-  margin-bottom: 0.5rem;
-}
-
 .lista-rodape {
   display: flex;
   align-items: center;
@@ -3388,5 +3389,57 @@ a.row-icon-btn {
   .importar-dados input,
   .importar-item select {
     font-size: 16px;
+  }
+}
+
+/* ==========================================================================
+   Cofrinho e visualizador de PDF
+   ========================================================================== */
+
+.cofrinho-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+}
+
+.pdf-visualizador .modal-dialog {
+  display: flex;
+  flex-direction: column;
+  max-width: 860px;
+  height: calc(100dvh - 2rem);
+}
+
+.pdf-paginas {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.6rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+}
+
+.pdf-pagina {
+  display: block;
+  width: 100%;
+  margin-bottom: 0.6rem;
+  background: #ffffff;
+  box-shadow: var(--shadow-xs);
+}
+
+@media (max-width: 780px) {
+  .pdf-visualizador {
+    padding: 0;
+  }
+
+  .pdf-visualizador .modal-dialog {
+    height: 100dvh;
+    max-height: 100dvh;
+    padding: calc(0.9rem + env(safe-area-inset-top, 0px)) 0.8rem calc(0.8rem + env(safe-area-inset-bottom, 0px));
+    border: none;
+    border-radius: 0;
+  }
+
+  .pdf-paginas {
+    padding: 0.3rem;
   }
 }
