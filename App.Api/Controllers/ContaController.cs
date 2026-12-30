@@ -11,10 +11,12 @@ namespace App.Api.Controllers;
 public class ContaController : NorteFinanceControllerBase
 {
     private readonly IContaService _service;
+    private readonly ICofrinhoService _cofrinhoService;
 
-    public ContaController(IContaService service)
+    public ContaController(IContaService service, ICofrinhoService cofrinhoService)
     {
         _service = service;
+        _cofrinhoService = cofrinhoService;
     }
 
     [HttpGet("Listar")]
@@ -28,6 +30,13 @@ public class ContaController : NorteFinanceControllerBase
     [HttpPut("Alterar/{id:int}")]
     public ActionResult<RetornoApi> Alterar(int id, [FromBody] ContaRequestDTO request)
         => Ok(RetornoApi.Sucesso(_service.Alterar(id, request, ObterAuth(), ObterIp()), "Conta atualizada com sucesso."));
+
+    [HttpPost("AjustarCofrinho/{id:int}")]
+    public ActionResult<RetornoApi> AjustarCofrinho(int id, [FromBody] AjustarCofrinhoRequestDTO request)
+    {
+        var diferenca = _cofrinhoService.Ajustar(id, request, ObterAuth(), ObterIp());
+        return Ok(RetornoApi.Sucesso(message: diferenca == 0 ? "O saldo já estava igual." : "Saldo do cofrinho ajustado."));
+    }
 
     [HttpDelete("Excluir/{id:int}")]
     public ActionResult<RetornoApi> Excluir(int id)

@@ -39,6 +39,29 @@
         <p class="empty-inline" id="vazio" hidden>Nenhuma categoria encontrada.</p>
         <div class="feed-list" id="listaCategorias"></div>
     </div>
+
+    <section class="section-block form-stack" id="automaticas" aria-labelledby="tituloAutomaticas" hidden>
+        <div class="section-title-row">
+            <h2 class="section-label" id="tituloAutomaticas">Categoria automática na importação</h2>
+            <button type="button" class="link-action link-botao" id="btnNovaRegra">Nova regra</button>
+        </div>
+        <p class="muted">Ordem: regra, última categoria usada com a mesma descrição e, por fim, a categoria padrão.</p>
+        <div id="alertasRegras"></div>
+        <div class="card form-row-2" id="padroes">
+            <label class="field">
+                <span>Padrão para despesas</span>
+                <select id="padraoDespesa"></select>
+            </label>
+            <label class="field">
+                <span>Padrão para receitas</span>
+                <select id="padraoReceita"></select>
+            </label>
+        </div>
+        <div class="card card-flush">
+            <p class="empty-inline" id="semRegras" hidden>Nenhuma regra. Exemplo: descrição contém "uber" usa Transporte.</p>
+            <div class="feed-list" id="listaRegras"></div>
+        </div>
+    </section>
 </div>
 
 <div class="modal-backdrop sheet-backdrop" id="modalCategoria" role="dialog" aria-modal="true" aria-labelledby="tituloModalCategoria" hidden>
@@ -70,7 +93,10 @@
     </div>
 </div>
 
+<partial name="_ModalRegraCategoria" />
+
 @section Scripts
 {
+    <script src="~/js/core/regras-categoria.js" asp-append-version="true"></script>
     <script src="~/js/pages/categorias.js" asp-append-version="true"></script>
 }

@@ -55,7 +55,7 @@ function _isoLocal(data) {
     return new Date(data.getTime() - data.getTimezoneOffset() * 60000).toISOString();
 }
 
-// "aaaa-mm-ddThh:mm" com o horário atual (data e hora ficam em campos separados).
+// "aaaa-mm-ddThh:mm" com o horário atual (a hora não aparece na tela: só ordena os lançamentos do dia).
 function agoraParaInput() {
     return _isoLocal(new Date()).slice(0, 16);
 }
@@ -107,9 +107,41 @@ function dataIsoValida(texto) {
         && data.getUTCFullYear() >= 1900 && data.getUTCFullYear() <= 2100;
 }
 
-// Campos de data ("aaaa-mm-dd") e hora ("hh:mm") -> API ("aaaa-mm-ddThh:mm:ss"); sem data = undefined (agora).
+// Data ("aaaa-mm-dd") e hora ("hh:mm", só para manter a ordem do dia no extrato) -> API ("aaaa-mm-ddThh:mm:ss"); sem data = undefined (agora).
 function dataHoraParaApi(data, hora) {
     return data ? `${data}T${hora || '00:00'}:00`.slice(0, 19) : undefined;
+}
+
+/* ===== Arquivos ===== */
+
+function podeCompartilhar(arquivo) {
+    return Boolean(navigator.canShare && navigator.canShare({ files: [arquivo] }));
+}
+
+async function compartilharArquivo(arquivo) {
+    try {
+        await navigator.share({ files: [arquivo] });
+    } catch (erro) {
+        // Fechou o painel sem escolher: não é erro.
+        if (erro.name !== 'AbortError') {
+            baixarArquivo(arquivo);
+        }
+    }
+}
+
+// No app da tela de início do iPhone o download não funciona: abre o painel do sistema, que tem "Salvar em Arquivos".
+function salvarArquivo(arquivo) {
+    return navigator.standalone && podeCompartilhar(arquivo) ? compartilharArquivo(arquivo) : baixarArquivo(arquivo);
+}
+
+function baixarArquivo(arquivo) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(arquivo);
+    link.download = arquivo.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 // 82.5 -> "82,5%"
@@ -168,6 +200,7 @@ const ICONES = Object.freeze({
     excluir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></svg>',
     conta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="5" width="20" height="14" rx="2.5" /><line x1="2" y1="10" x2="22" y2="10" /></svg>',
     categoria: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><circle cx="7" cy="7" r="1" fill="currentColor" stroke="none" /></svg>',
+    cofrinho: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 11a7 6 0 0 0-7-6c-1 0-2 .2-3 .6L6 4v3.400A6 6 0 0 0 4.300 10H2.500v4.500h2.200A7 7 0 0 0 7 16.800V20h3v-2h4v2h3v-3.200a6 6 0 0 0 2-5.800z" /><line x1="11" y1="8.500" x2="14.500" y2="8.500" /><circle cx="8" cy="11" r="0.600" /></svg>',
     cartao: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="5" width="20" height="14" rx="2.5" /><line x1="2" y1="10" x2="22" y2="10" /><line x1="6" y1="15" x2="11" y2="15" /></svg>',
     seta: '<svg class="account-tile-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>'
 });

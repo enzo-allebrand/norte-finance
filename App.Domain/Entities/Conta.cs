@@ -21,4 +21,14 @@ public class Conta
     public decimal? Limite { get; set; }
     public int? DiaFechamento { get; set; }
     public int? DiaVencimento { get; set; }
+
+    // Só cofrinho: percentual do CDI (null = não rende), último dia já rendido e a fração de centavo que sobrou.
+    public decimal? PercentualCdi { get; set; }
+    public DateOnly? RendimentoAte { get; set; }
+    public decimal RendimentoPendente { get; set; }
+
+    // Só cofrinho: conta cujas despesas geram troco para ele, e quantas vezes o troco (1 a 10).
+    public int? TrocoContaId { get; set; }
+    public Conta? TrocoConta { get; set; }
+    public int? TrocoMultiplicador { get; set; }
 }

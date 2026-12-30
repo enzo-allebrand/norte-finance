@@ -21,4 +21,10 @@ public class TransacaoDTO
     // Compra parcelada: número desta parcela e total.
     public int? Parcela { get; set; }
     public int? TotalParcelas { get; set; }
+
+    // Despesa que guardou troco no cofrinho (sai junto na exclusão).
+    public bool TemTroco { get; set; }
+
+    // Só ao registrar ou alterar: o troco guardado no cofrinho.
+    public decimal? Troco { get; set; }
 }

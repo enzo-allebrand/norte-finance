@@ -207,7 +207,7 @@ function renderizarDia() {
     $('#tituloDia').text(`${NOMES_DIAS_SEMANA[diaDaSemana(dia.data)]}, ${formatarData(dia.data)}`);
     $('#resumoDia').text(dia.totalGastos > 0 ? `Gastos: ${formatarMoeda(dia.totalGastos)}` : 'Nenhum gasto registrado');
 
-    const linhas = dia.lancamentos.map(t => htmlLinhaLancamento(t, String(t.dataTransacao).slice(11, 16)))
+    const linhas = dia.lancamentos.map(t => htmlLinhaLancamento(t))
         .concat(dia.previstos.map(htmlPrevisto));
     $('#listaDia').html(linhas.join('')).oculto(linhas.length === 0);
 

@@ -12,7 +12,7 @@ O cadastro do cartão fica em `/contas` (`Conta` com `Tipo = Cartao`, `Limite`, 
 
 - **A compra é gasto no dia da compra; pagar a fatura não é gasto de novo.** O pagamento é uma transferência da conta
   para o cartão, e transferência fica fora dos totais.
-- Cartão não entra no saldo total e não pode ser origem de transferência.
+- Cartão não entra no saldo total e não pode ser origem de transferência. Só conta comum paga fatura (cofrinho, não).
 - **Fatura não é gravada:** `FaturaService` calcula pelos lançamentos. Compra no dia do fechamento já vai para a próxima.
   Pagamentos quitam da fatura mais antiga para a mais nova.
 - **Parcelas** (só despesa no cartão, até 48): uma `Transacao` por mês com o mesmo `ParcelamentoId`; os centavos que
@@ -25,7 +25,7 @@ O cadastro do cartão fica em `/contas` (`Conta` com `Tipo = Cartao`, `Limite`, 
 - Paga = tem `TransacaoId`. Excluir o lançamento no extrato devolve a conta para pendente.
 - Mensal: ao pagar, cria a do mês seguinte uma vez só (`ProximaGerada`). `DiaVencimento` guarda o dia original: 31 vira
   28 em fevereiro e volta a 31 em março.
-- Pendente aparece no início ("Precisa de atenção"), na agenda (como previsto) e no lembrete, da véspera em diante.
+- Pendente aparece no início ("Precisa de atenção"), na agenda (como previsto) e no lembrete (5, 3 e 1 dia antes, no dia e depois de vencida).
 - Categoria usada em conta a pagar não pode ser excluída. Com limite ou conta a pagar, não pode virar só "Receita".
 
 ## Limites — regras

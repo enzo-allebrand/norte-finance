@@ -1,3 +1,4 @@
+using App.Common;
 using App.Domain.DTO;
 using App.Domain.Enums;
 using App.Domain.Interfaces.Application;
@@ -31,11 +32,20 @@ public class TransacaoController : NorteFinanceControllerBase
 
     [HttpPost("Incluir")]
     public ActionResult<RetornoApi> Incluir([FromBody] TransacaoRequestDTO request)
-        => Ok(RetornoApi.Sucesso(_service.Incluir(request, ObterAuth(), ObterIp()), "Lançamento registrado com sucesso."));
+    {
+        var lancamento = _service.Incluir(request, ObterAuth(), ObterIp());
+        return Ok(RetornoApi.Sucesso(lancamento, "Lançamento registrado com sucesso." + AvisoTroco(lancamento)));
+    }
 
     [HttpPut("Alterar/{id:int}")]
     public ActionResult<RetornoApi> Alterar(int id, [FromBody] TransacaoRequestDTO request)
-        => Ok(RetornoApi.Sucesso(_service.Alterar(id, request, ObterAuth(), ObterIp()), "Lançamento atualizado com sucesso."));
+    {
+        var lancamento = _service.Alterar(id, request, ObterAuth(), ObterIp());
+        return Ok(RetornoApi.Sucesso(lancamento, "Lançamento atualizado com sucesso." + AvisoTroco(lancamento)));
+    }
+
+    private static string AvisoTroco(TransacaoDTO lancamento)
+        => lancamento.Troco is { } troco ? $" Troco de {Valores.FormatarReais(troco)} guardado no cofrinho." : "";
 
     // excluirPar (padrão): numa transferência remove também o lançamento da outra conta.
     [HttpDelete("Excluir/{id:int}")]

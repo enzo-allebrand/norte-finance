@@ -5,7 +5,7 @@ description: >
   Use SEMPRE que o trabalho envolver este repositório: criar ou alterar tela, corrigir bug, revisar código,
   mexer em migrations, testes, deploy ou commits. Cobre login/sessão, código por e-mail, senha, primeiro acesso,
   cookies e privacidade, início, contas, cartão de crédito, fatura, parcelas, categorias, lançamentos, extrato,
-  importação OFX/CSV, transferências, lançamentos fixos, contas a pagar, limites por categoria, painel com
+  importação OFX/CSV, categoria automática, cofrinho (troco e CDI), transferências, lançamentos fixos, contas a pagar, limites por categoria, painel com
   gráficos, agenda de gastos, "Não tive gastos", lembretes, notificações push, app instalável (PWA) e relatório. Identifique a área, consulte o índice ANTES de alterar código e
   proponha registrar aprendizados ao final.
 ---
@@ -28,7 +28,7 @@ O Norte Finance é um app de finanças pessoais: um front (App.Web, Razor Pages 
    - cartão, fatura, parcela, conta a pagar, boleto, limite por categoria → Cartão e planejamento;
    - agenda, calendário, diário de gastos, "Não tive gastos", lembrete, notificação, push, PWA, service
      worker → Agenda e lembretes;
-   - conta, categoria, tela inicial → Cadastros e início;
+   - conta, cofrinho, troco, rendimento, CDI, categoria, regra de categoria, tela inicial → Cadastros e início;
    - relatório, exportação CSV, impressão, PDF, painel, gráfico → Relatório e painel.
 2. **Banco, camadas, front, testes ou deploy** → `arquitetura.md`. **Autorização, dados sensíveis, CSP,
    segredos** → `seguranca.md`.

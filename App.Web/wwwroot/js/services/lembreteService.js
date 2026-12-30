@@ -2,7 +2,7 @@ async function Lembrete_Obter() {
     return extrairDadosRetorno(await Get('Lembrete/Obter'));
 }
 
-// payload: { ativo, horario ("HH:mm") }
+// payload: { ativo, horario ("HH:mm"), lembrarSempre }
 async function Lembrete_Salvar(payload) {
     return Put('Lembrete/Salvar', payload);
 }

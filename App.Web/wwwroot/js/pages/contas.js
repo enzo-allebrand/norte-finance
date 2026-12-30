@@ -1,14 +1,26 @@
 // Contas: saldo de cada conta, total e cadastro/edição/exclusão.
 let contas = [];
 let contaEditandoId = null;
-let cadastrandoCartao = false;
+// "conta", "cartao" ou "cofrinho".
+let tipoFormulario = 'conta';
+let cofrinhoAjustandoId = null;
 const sequenciaContas = criarSequenciaBuscas();
 
 $(function () {
     $('#btnNova, #btnPrimeiraConta').on('click', () => abrirFormulario(null));
     $('#modalConta [data-fechar-modal]').on('click', () => fecharModal('#modalConta'));
-    $('#tipoConta [data-cartao]').on('click', function () {
-        definirCartao($(this).data('cartao') === 'sim');
+    $('#tipoConta [data-tipo-conta]').on('click', function () {
+        definirTipo(String($(this).data('tipo-conta')));
+    });
+    $('#trocoMultiplicador').html(Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">${i + 1}x o troco</option>`).join(''));
+    $('#trocoContaId, #trocoMultiplicador').on('change', atualizarDicaTroco);
+    $('#modalAjuste [data-fechar-modal]').on('click', () => fecharModal('#modalAjuste'));
+    $('#formAjuste').on('submit', function (evento) {
+        evento.preventDefault();
+        ajustarSaldo();
+    });
+    $('#listaContas').on('click', '[data-ajustar]', function () {
+        abrirAjuste(contas.find(c => c.id === Number($(this).data('ajustar'))));
     });
     $('#formConta').on('submit', function (evento) {
         evento.preventDefault();
@@ -57,8 +69,22 @@ function renderizar() {
     $('#listaContas').oculto(vazio).html(contas.map(htmlConta).join(''));
 }
 
+function htmlDetalheCofrinho(c) {
+    const rendimento = c.percentualCdi === null
+        ? 'Sem rendimento'
+        : `${formatarPercentual(c.percentualCdi)} do CDI · <span class="positive num">+${formatarMoeda(c.rendimentoMes)}</span> no mês`;
+    const id = encodeURIComponent(c.id);
+    return `<span class="muted">${rendimento}</span>
+                <span class="cofrinho-acoes">
+                    <a href="/transferencia?destino=${id}" class="link-action">Guardar</a>
+                    <a href="/transferencia?origem=${id}" class="link-action">Resgatar</a>
+                    <button type="button" class="link-action link-botao" data-ajustar="${c.id}">Ajustar</button>
+                    <a href="/transacoes?contaId=${id}" class="link-action">Extrato</a>
+                </span>`;
+}
+
 function htmlConta(c) {
-    const detalhe = c.cartao
+    const detalhe = c.cofrinho ? htmlDetalheCofrinho(c) : c.cartao
         ? `<span class="muted">${c.limite === null ? `Fecha dia ${c.diaFechamento}, vence dia ${c.diaVencimento}` : `Disponível: ${formatarMoeda(c.limiteDisponivel)}`}</span>
                 <a href="/contas/fatura?contaId=${encodeURIComponent(c.id)}" class="link-action">Fatura</a>`
         : `<span class="account-mini-flow num">
@@ -72,7 +98,7 @@ function htmlConta(c) {
         <article class="card account-manage-card">
             <div class="account-manage-head">
                 <div class="account-manage-title">
-                    <span class="account-tile-icon" aria-hidden="true">${c.cartao ? ICONES.cartao : ICONES.conta}</span>
+                    <span class="account-tile-icon" aria-hidden="true">${c.cartao ? ICONES.cartao : c.cofrinho ? ICONES.cofrinho : ICONES.conta}</span>
                     <h2>${escaparHTML(c.descricao)}</h2>
                 </div>
                 <div class="row-actions">
@@ -89,20 +115,64 @@ function htmlConta(c) {
         </article>`;
 }
 
-function definirCartao(cartao) {
-    cadastrandoCartao = cartao;
-    $('#tipoConta [data-cartao]').each(function () {
-        const marcado = ($(this).data('cartao') === 'sim') === cartao;
+function definirTipo(tipo) {
+    tipoFormulario = tipo;
+    $('#tipoConta [data-tipo-conta]').each(function () {
+        const marcado = $(this).data('tipo-conta') === tipo;
         $(this).toggleClass('active', marcado).attr('aria-checked', String(marcado));
     });
-    $('#camposCartao').oculto(!cartao);
-    $('#campoSaldoInicial').oculto(cartao);
+    $('#camposCartao').oculto(tipo !== 'cartao');
+    $('#camposCofrinho').oculto(tipo !== 'cofrinho');
+    $('#campoSaldoInicial').oculto(tipo === 'cartao');
+}
+
+function atualizarDicaTroco() {
+    const comTroco = Boolean($('#trocoContaId').val());
+    $('#campoMultiplicador').oculto(!comTroco);
+    // Mesmo exemplo sempre: faltam 10 centavos para o próximo real.
+    $('#dicaTroco').text(comTroco
+        ? `Despesa de ${formatarMoeda(29.9)} registrada no app guarda ${formatarMoeda(0.1 * Number($('#trocoMultiplicador').val()))}. Extrato importado não gera troco.`
+        : '');
+}
+
+function preencherCofrinho(conta) {
+    const comuns = contasSemCofrinho(contasSemCartao(contas));
+    $('#percentualCdi').val(conta ? conta.percentualCdi ?? '' : 100);
+    $('#trocoContaId').html('<option value="">Não guardar troco</option>' + htmlOpcoes(comuns))
+        .val(conta && conta.trocoContaId ? String(conta.trocoContaId) : '');
+    $('#trocoMultiplicador').val(String((conta && conta.trocoMultiplicador) || 1));
+    atualizarDicaTroco();
+}
+
+function abrirAjuste(conta) {
+    cofrinhoAjustandoId = conta.id;
+    limparAlertas('#alertasAjuste');
+    $('#tituloModalAjuste').text(`Ajustar ${conta.descricao}`);
+    $('#saldoReal').val(Math.max(conta.saldoAtual, 0));
+    abrirModal('#modalAjuste');
+}
+
+async function ajustarSaldo() {
+    const saldo = numeroOuNulo($('#saldoReal').val());
+    if (saldo === null) {
+        mostrarAlerta('#alertasAjuste', 'error', 'Informe o saldo que o banco mostra.');
+        return;
+    }
+    const id = cofrinhoAjustandoId;
+    await salvarNoModal({
+        modal: '#modalAjuste',
+        alertas: '#alertasAjuste',
+        gravar: () => Conta_AjustarCofrinho(id, saldo),
+        aoSalvar: concluirAlteracao,
+        erro: 'Não foi possível ajustar o saldo.'
+    });
 }
 
 function abrirFormulario(conta) {
     // O tipo não muda depois do cadastro.
     $('#tipoConta').oculto(Boolean(conta));
-    definirCartao(Boolean(conta && conta.cartao));
+    definirTipo(!conta ? 'conta' : conta.cartao ? 'cartao' : conta.cofrinho ? 'cofrinho' : 'conta');
+    preencherCofrinho(conta && conta.cofrinho ? conta : null);
     $('#limite').val(conta && conta.limite !== null ? conta.limite : '');
     $('#diaFechamento').val(conta ? conta.diaFechamento : '');
     $('#diaVencimento').val(conta ? conta.diaVencimento : '');
@@ -123,7 +193,7 @@ async function salvar() {
         return;
     }
 
-    const payload = cadastrandoCartao
+    const payload = tipoFormulario === 'cartao'
         ? {
             descricao,
             cartao: true,
@@ -132,6 +202,15 @@ async function salvar() {
             diaVencimento: numeroOuNulo($('#diaVencimento').val())
         }
         : { descricao, saldoInicial: numeroOuNulo($('#saldoInicial').val()) ?? 0, saldoDesde: $('#saldoDesde').val() || null };
+    if (tipoFormulario === 'cofrinho') {
+        const trocoContaId = numeroOuNulo($('#trocoContaId').val());
+        Object.assign(payload, {
+            cofrinho: true,
+            percentualCdi: numeroOuNulo($('#percentualCdi').val()),
+            trocoContaId,
+            trocoMultiplicador: trocoContaId ? Number($('#trocoMultiplicador').val()) : null
+        });
+    }
     const id = contaEditandoId;
     await salvarNoModal({
         modal: '#modalConta',

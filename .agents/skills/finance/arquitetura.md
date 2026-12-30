@@ -51,6 +51,7 @@ O worker só agenda e cria o scope; a regra fica no service e recebe a data/hora
 | Worker | Quando | Service |
 |--------|--------|---------|
 | `LancamentoFixoWorker` | no boot e a cada hora | `LancamentoFixoService.GerarPendentes` |
+| `CofrinhoWorker` | no boot e a cada hora | `CofrinhoService.Render` |
 | `LembreteWorker` | a cada 30 s, se houver chaves VAPID | `LembreteService.EnviarPendentes` |
 
 ## Front-end (App.Web)
@@ -62,11 +63,13 @@ O worker só agenda e cria o scope; a regra fica no service e recebe a data/hora
 
   | Arquivo | O que tem |
   |---------|-----------|
-  | `functions.js` | moeda, datas (`hojeIso`, `dataParaIso`, `dataIsoValida`, `NOMES_MESES`), alertas, modal, `mostrarDesfazer`, `consumirParametroUrl`, `criarSequenciaBuscas`, `htmlLinhaFeed`, `htmlEtiquetaVencimento`, `htmlBarraLimite`, `htmlBotaoEditar`/`Excluir`, `valorComSinal`, `lerArmazenado`/`gravarArmazenado` |
+  | `functions.js` | moeda, datas (`hojeIso`, `dataParaIso`, `dataIsoValida`, `NOMES_MESES`), alertas, modal, `mostrarDesfazer`, `consumirParametroUrl`, `criarSequenciaBuscas`, `htmlLinhaFeed`, `htmlEtiquetaVencimento`, `htmlBarraLimite`, `htmlBotaoEditar`/`Excluir`, `valorComSinal`, `salvarArquivo`, `compartilharArquivo`, `lerArmazenado`/`gravarArmazenado` |
   | `datas.js` | troca todo `<input type="date">` por um campo em dd/mm/aaaa (o nativo segue o idioma do navegador); as páginas seguem usando `.val()` em aaaa-mm-dd e o `change`. `datasValidas(raiz)` antes de gravar (o `salvarNoModal` já chama). Não use `datetime-local`: data e hora em campos separados |
   | `valores.js` | `<input type="text" data-moeda>`: máscara de centavos (1250 vira 12,50); `.val()` devolve "12.50" e aceita número. `data-moeda="negativo"` aceita sinal. Campo criado depois de a página carregar: `ativarCampoValor(campo)`. Não use `type="number"` para dinheiro |
-  | `formularios.js` | `htmlOpcoes`, `marcarTipoNoModal`, `preencherCategoriasDoTipo`, `contasSemCartao`, `salvarNoModal`, `confirmarExclusao` |
+  | `formularios.js` | `htmlOpcoes`, `marcarTipoNoModal`, `preencherCategoriasDoTipo`, `contasSemCartao`, `contasSemCofrinho`, `salvarNoModal`, `confirmarExclusao` |
   | `lancamentos.js` | formulário e linha de lançamento, parcelas, sugestões |
+  | `regras-categoria.js` | modal da regra de categoria (`_ModalRegraCategoria`) |
+  | `pdf-relatorio.js`, `visualizador-pdf.js` | gera e mostra o PDF (`_VisualizadorPdf`); as bibliotecas ficam em `wwwroot/lib` |
   | `graficos.js` | `desenharGrafico` |
   | `requester.js` | `Get`/`Post`/`Put`/`Delete`, `montarQueryString`, `extrairDadosRetorno` |
 

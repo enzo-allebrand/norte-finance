@@ -18,7 +18,7 @@ public class ContaServiceTests
     public ContaServiceTests()
     {
         var transacaoService = new TransacaoService(_cenario.Transacoes, _cenario.Contas, _cenario.Categorias, MockHelper.CriarUnitOfWork(), _log);
-        _service = new ContaService(_cenario.Contas, _cenario.Transacoes, _cenario.Fixos, transacaoService, _log);
+        _service = new ContaService(_cenario.Contas, _cenario.Transacoes, _cenario.Fixos, transacaoService, MockHelper.CriarUnitOfWork(), _log);
     }
 
     [Fact]

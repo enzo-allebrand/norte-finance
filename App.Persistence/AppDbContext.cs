@@ -27,6 +27,8 @@ public class AppDbContext : DbContext
     public DbSet<CodigoVerificacao> CodigoVerificacao { get; set; }
     public DbSet<ContaPagar> ContaPagar { get; set; }
     public DbSet<Orcamento> Orcamento { get; set; }
+    public DbSet<RegraCategoria> RegraCategoria { get; set; }
+    public DbSet<TaxaCdi> TaxaCdi { get; set; }
     public DbSet<LogErro> LogErro { get; set; }
     public DbSet<LogOperacoes> LogOperacoes { get; set; }
 
@@ -46,6 +48,11 @@ public class AppDbContext : DbContext
             entity.Property(x => x.Descricao).HasMaxLength(150).IsRequired();
             entity.Property(x => x.SaldoInicial).HasPrecision(12, 2);
             entity.Property(x => x.Limite).HasPrecision(12, 2);
+            entity.Property(x => x.PercentualCdi).HasPrecision(6, 2);
+            entity.Property(x => x.RendimentoPendente).HasPrecision(18, 10);
+            // Uma conta guarda troco em um cofrinho só.
+            entity.HasIndex(x => x.TrocoContaId).IsUnique();
+            entity.HasOne(x => x.TrocoConta).WithMany().HasForeignKey(x => x.TrocoContaId).OnDelete(DeleteBehavior.SetNull);
             entity.Property(x => x.Tipo).HasConversion<int>();
             entity.HasIndex(x => x.UsuarioId);
             entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
@@ -80,6 +87,7 @@ public class AppDbContext : DbContext
             // ocorrência duas vezes (NULL não conflita: lançamentos manuais ficam livres).
             entity.HasOne(x => x.LancamentoFixo).WithMany().HasForeignKey(x => x.LancamentoFixoId).OnDelete(DeleteBehavior.SetNull);
             entity.HasIndex(x => new { x.LancamentoFixoId, x.DataTransacao }).IsUnique();
+            entity.HasOne(x => x.TrocoDe).WithMany().HasForeignKey(x => x.TrocoDeId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<LancamentoFixo>(entity =>
@@ -148,6 +156,22 @@ public class AppDbContext : DbContext
             // O limite não faz sentido sem a categoria: sai junto com ela.
             entity.HasOne(x => x.Categoria).WithMany().HasForeignKey(x => x.CategoriaId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<RegraCategoria>(entity =>
+        {
+            entity.Property(x => x.Texto).HasMaxLength(100);
+            entity.Property(x => x.TipoPadrao).HasConversion(CodigoTransacao()).HasMaxLength(1);
+            entity.HasIndex(x => x.UsuarioId);
+            // A regra não faz sentido sem a categoria: sai junto com ela.
+            entity.HasOne(x => x.Categoria).WithMany().HasForeignKey(x => x.CategoriaId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<TaxaCdi>(entity =>
+        {
+            entity.Property(x => x.Valor).HasPrecision(12, 8);
+            entity.HasIndex(x => x.Data).IsUnique();
         });
 
         modelBuilder.Entity<LogErro>(entity =>

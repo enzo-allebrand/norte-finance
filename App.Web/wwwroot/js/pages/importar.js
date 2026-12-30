@@ -38,12 +38,23 @@ $(function () {
         importacao.itens[Number($(this).data('descricao'))].descricao = this.value.trim();
     });
 
+    configurarFormRegra(async (retorno, regra) => {
+        mostrarAlerta('#alertas', 'success', retorno.message);
+        aplicarRegra(regra);
+    });
+    $('#listaItens').on('click', '[data-regra]', function () {
+        const item = importacao.itens[Number($(this).data('regra'))];
+        abrirFormRegra({ texto: item.descricao, categoriaId: item.categoriaId },
+            importacao.categorias.filter(c => c.tipo === 'A' || c.tipo === item.tipo));
+    });
+
     carregarBase();
 });
 
 async function carregarBase() {
     try {
         [importacao.contas, importacao.categorias, importacao.bancos] = await Promise.all([Conta_Listar(), Categoria_Listar(), Importacao_Bancos()]);
+        importacao.contas = contasSemCofrinho(importacao.contas);
         $('#contaId').html(htmlOpcoes(importacao.contas));
         $('#banco').html(htmlOpcoes(importacao.bancos, b => b.nome));
         const ultimo = lerArmazenado(CHAVE_BANCO);
@@ -164,7 +175,8 @@ function htmlItem(item, i, opcoes) {
             <input type="checkbox" data-marcar="${i}" ${item.marcado ? 'checked' : ''} aria-label="Importar ${nome}" />
             <div class="importar-dados">
                 <input type="text" data-descricao="${i}" value="${nome}" maxlength="500" aria-label="Descrição" />
-                <span class="feed-meta">${formatarData(item.data)}${item.hora ? ` ${item.hora.slice(0, 5)}` : ''}${item.detalhe ? ` · ${escaparHTML(item.detalhe)}` : ''}${item.duplicado ? ` <span class="badge badge-alerta">${escaparHTML(item.duplicado)}</span>` : ''}</span>
+                <span class="feed-meta">${formatarData(item.data)}${item.detalhe ? ` · ${escaparHTML(item.detalhe)}` : ''}${item.duplicado ? ` <span class="badge badge-alerta">${escaparHTML(item.duplicado)}</span>` : ''}${item.categoriaPadrao ? ' <span class="badge">Categoria padrão</span>' : ''}</span>
+                <button type="button" class="link-action link-botao" data-regra="${i}" aria-label="Criar regra para ${nome}">Criar regra</button>
             </div>
             <span class="feed-amount num ${classeDoTipo(item.tipo)}">${valorComSinal(item.tipo, item.valor)}</span>
             <select data-categoria="${i}" aria-label="Categoria de ${nome}">${opcoes}</select>
@@ -177,7 +189,7 @@ function escolherCategoria(indice, valor) {
     const escolha = valor.startsWith('t')
         ? { categoriaId: null, transferenciaContaId: Number(valor.slice(1)) }
         : { categoriaId: numeroOuNulo(valor), transferenciaContaId: null };
-    Object.assign(escolhido, escolha);
+    Object.assign(escolhido, escolha, { categoriaPadrao: false });
     importacao.itens.forEach((item, i) => {
         if (!valorEscolhido(item) && item.tipo === escolhido.tipo && item.descricao.toLowerCase() === escolhido.descricao.toLowerCase()) {
             Object.assign(item, escolha);
@@ -185,6 +197,23 @@ function escolherCategoria(indice, valor) {
         }
     });
     atualizarSelecao();
+}
+
+// Mesma comparação da API: sem acento e sem diferença de maiúscula.
+function normalizarTexto(texto) {
+    return texto.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase().trim();
+}
+
+// Regra criada na conferência: vale já para as linhas da tela, sem perder o que foi editado.
+function aplicarRegra({ texto, categoriaId }) {
+    const categoria = importacao.categorias.find(c => c.id === categoriaId);
+    const procurado = normalizarTexto(texto);
+    importacao.itens.forEach(item => {
+        if (!item.transferenciaContaId && (categoria.tipo === 'A' || categoria.tipo === item.tipo) && normalizarTexto(item.descricao).includes(procurado)) {
+            Object.assign(item, { categoriaId, categoriaPadrao: false });
+        }
+    });
+    renderizar();
 }
 
 // Alguns bancos exportam com o sinal trocado. A API analisa de novo: os repetidos e as categorias dependem do tipo.

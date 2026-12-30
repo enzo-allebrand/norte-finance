@@ -35,13 +35,18 @@
             <form id="formLembrete" class="form-stack" novalidate>
                 <label class="check-row">
                     <input type="checkbox" id="ativo" />
-                    <span>Lembrar todos os dias</span>
+                    <span>Ativar o lembrete diário</span>
                 </label>
                 <label class="field">
                     <span>Horário (de Brasília)</span>
                     <input type="time" id="horario" required />
                 </label>
-                <p class="field-hint">Vale para todos os seus aparelhos com notificações ativas. Não é enviado se você já marcou "Não tive gastos" no dia.</p>
+                <label class="check-row">
+                    <input type="checkbox" id="lembrarSempre" aria-describedby="dicaSempre" />
+                    <span>Lembrar mesmo com lançamentos registrados</span>
+                </label>
+                <p class="field-hint" id="dicaSempre">Marcado, chega todos os dias e pergunta se você não esqueceu nenhum lançamento. Desmarcado, não chega no dia que já tem lançamento ou a marca "Não tive gastos".</p>
+                <p class="field-hint">Vale para todos os seus aparelhos com notificações ativas. Conta a pagar é sempre avisada no mesmo horário, faltando 5, 3 e 1 dia, no vencimento e depois dele, até você pagar.</p>
                 <div><button type="submit" class="btn btn-primary" id="btnSalvar">Salvar</button></div>
             </form>
         </section>

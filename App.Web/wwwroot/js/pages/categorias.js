@@ -1,6 +1,7 @@
 // Categorias: filtro por natureza e cadastro/edição/exclusão.
 let categorias = [];
 let filtroTipo = 'ALL';
+let regrasCategoria = { regras: [], padraoDespesaId: null, padraoReceitaId: null };
 let categoriaEditandoId = null;
 let tipoFormulario = 'A';
 const sequenciaCategorias = criarSequenciaBuscas();
@@ -33,8 +34,25 @@ $(function () {
         solicitarExclusao(categorias.find(c => c.id === Number($(this).data('excluir'))));
     });
 
+    configurarFormRegra(async retorno => {
+        mostrarAlerta('#alertasRegras', 'success', retorno.message);
+        await carregarCategorias(true);
+    });
+    $('#btnNovaRegra').on('click', () => abrirFormRegra({}, categorias));
+    $('#listaRegras').on('click', '[data-editar]', function () {
+        abrirFormRegra(buscarRegra(this, 'editar'), categorias);
+    });
+    $('#listaRegras').on('click', '[data-excluir]', function () {
+        excluirRegra(buscarRegra(this, 'excluir'));
+    });
+    $('#padraoDespesa, #padraoReceita').on('change', salvarPadroes);
+
     carregarCategorias();
 });
+
+function buscarRegra(botao, chave) {
+    return regrasCategoria.regras.find(r => r.id === Number($(botao).data(chave)));
+}
 
 // Duas gravações seguidas: a lista mais antiga não pode chegar por último.
 async function carregarCategorias(silencioso) {
@@ -44,12 +62,18 @@ async function carregarCategorias(silencioso) {
 
     const busca = sequenciaCategorias.proxima();
     try {
-        const lista = await Categoria_Listar();
+        const [lista, regras] = await Promise.all([Categoria_Listar(), RegraCategoria_Listar()]);
         if (!sequenciaCategorias.ehUltima(busca)) {
             return;
         }
         categorias = lista;
+        regrasCategoria = regras;
         renderizar();
+        renderizarRegras();
+        // A seção só aparece agora: o link da importação (#automaticas) rola até ela na primeira carga.
+        if (!silencioso && window.location.hash === '#automaticas') {
+            $('#automaticas')[0].scrollIntoView();
+        }
     } catch (erro) {
         mostrarErroApi('#alertas', erro, 'Erro ao carregar categorias.');
     } finally {
@@ -77,6 +101,51 @@ function renderizar() {
     const filtradas = filtroTipo === 'ALL' ? categorias : categorias.filter(c => c.tipo === filtroTipo);
     $('#vazio').oculto(filtradas.length > 0);
     $('#listaCategorias').oculto(filtradas.length === 0).html(filtradas.map(htmlCategoria).join(''));
+}
+
+function renderizarRegras() {
+    const { regras, padraoDespesaId, padraoReceitaId } = regrasCategoria;
+    $('#automaticas').oculto(categorias.length === 0);
+    [['#padraoDespesa', 'D', padraoDespesaId], ['#padraoReceita', 'R', padraoReceitaId]].forEach(([seletor, tipo, id]) => {
+        $(seletor).html('<option value="">Deixar sem categoria</option>' + htmlOpcoes(categorias.filter(c => c.tipo === 'A' || c.tipo === tipo)))
+            .val(id ? String(id) : '');
+    });
+    $('#semRegras').oculto(regras.length > 0);
+    $('#listaRegras').html(regras.map(r => htmlLinhaFeed({
+        icone: `<span class="feed-icon feed-icon-neutral" aria-hidden="true">${ICONES.categoria}</span>`,
+        titulo: r.texto,
+        meta: r.categoriaDescricao,
+        acoes: htmlBotaoEditar(r.id, 'regra') + htmlBotaoExcluir(r.id, 'regra')
+    })).join(''));
+}
+
+async function salvarPadroes() {
+    const $campos = $('#padraoDespesa, #padraoReceita').prop('disabled', true);
+    try {
+        const retorno = await RegraCategoria_SalvarPadrao({
+            padraoDespesaId: numeroOuNulo($('#padraoDespesa').val()),
+            padraoReceitaId: numeroOuNulo($('#padraoReceita').val())
+        });
+        mostrarAlerta('#alertasRegras', 'success', retorno.message);
+    } catch (erro) {
+        mostrarErroApi('#alertasRegras', erro, 'Não foi possível salvar as categorias padrão.');
+    } finally {
+        $campos.prop('disabled', false);
+        await carregarCategorias(true);
+    }
+}
+
+function excluirRegra(regra) {
+    confirmarExclusao({
+        titulo: 'Excluir regra',
+        mensagem: `Deseja excluir a regra "${regra.texto}"? Os lançamentos já importados não mudam.`,
+        excluir: () => RegraCategoria_Excluir(regra.id),
+        aoExcluir: async retorno => {
+            mostrarAlerta('#alertasRegras', 'success', retorno.message);
+            await carregarCategorias(true);
+        },
+        erro: 'Não foi possível excluir a regra.'
+    });
 }
 
 function htmlCategoria(cat) {

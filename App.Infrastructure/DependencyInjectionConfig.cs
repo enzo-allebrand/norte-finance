@@ -1,4 +1,5 @@
 using App.Domain.Interfaces.Infrastructure;
+using App.Infrastructure.BancoCentral;
 using App.Infrastructure.Email;
 using App.Infrastructure.Push;
 using Microsoft.Extensions.Configuration;
@@ -20,6 +21,12 @@ public static class DependencyInjectionConfig
             .RemoveAllLoggers();
 
         services.AddSingleton<IPushSender, WebPushSender>();
+
+        services.AddHttpClient<ITaxaCdiClient, TaxaCdiClient>(client =>
+        {
+            client.BaseAddress = new Uri(TaxaCdiClient.UrlBase);
+            client.Timeout = TimeSpan.FromSeconds(20);
+        });
 
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SecaoConfiguracao));
         services.AddSingleton<IEmailSender, SmtpEmailSender>();

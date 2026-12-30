@@ -25,8 +25,9 @@ Envio: `LembreteWorker` → `LembreteService.EnviarPendentes` → `IPushSender` 
 
 ## Lembretes — regras
 
-- Sai **todos os dias** no horário escolhido (Brasília; padrão 20:00), mesmo com gastos já registrados. Exceção: dia
-  marcado como "Não tive gastos".
+- Sai **todos os dias** no horário escolhido (Brasília; padrão 20:00), mesmo com lançamentos já registrados: nesse caso
+  pergunta se faltou algum. Com `LembrarSempre` desligado (opção da tela, padrão ligado), não sai no dia que já tem lançamento
+  do usuário ou a marca "Não tive gastos"; fixo, transferência e parcela seguinte não contam.
 - No máximo um por dia: `UltimoEnvio` é gravado **antes** do envio. Uma falha pode perder o lembrete do dia, mas
   nunca repeti-lo. Horário que já passou começa a valer no dia seguinte;
   trocar para um ainda à frente vale hoje, mesmo que o anterior já tenha saído.
@@ -35,7 +36,8 @@ Envio: `LembreteWorker` → `LembreteService.EnviarPendentes` → `IPushSender` 
 - Resposta 404/410 do serviço de push → a inscrição é apagada.
 - O toque abre o formulário do dia. Os botões "Registrar gasto" e "Não tive gastos" aparecem no Android e no computador; o
   iPhone não mostra botões. "Não tive gastos" abre a agenda para marcar: o service worker não tem a sessão.
-- O texto cita contas a pagar que vencem até amanhã ou estão atrasadas, sem valores nem nomes.
+- O texto cita contas a pagar faltando 5, 3 e 1 dia (`LembreteService.DiasDeAviso`), no vencimento e vencidas, sem valores
+  nem nomes. É a mesma notificação do dia: sai mesmo no dia já registrado, mas não com o lembrete desligado.
 
 ## Notificações e PWA — regras
 

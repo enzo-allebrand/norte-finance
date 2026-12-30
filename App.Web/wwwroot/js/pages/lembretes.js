@@ -14,6 +14,7 @@ $(function () {
     $('#btnDesativar').on('click', desativar);
     $('#btnTeste').on('click', enviarTeste);
     $('#btnInstalar').on('click', instalar);
+    $('#ativo').on('change', atualizarOpcoes);
     $('#formLembrete').on('submit', function (evento) {
         evento.preventDefault();
         salvar();
@@ -39,6 +40,12 @@ async function carregar() {
 function preencherFormulario() {
     $('#ativo').prop('checked', lembrete.ativo);
     $('#horario').val(lembrete.horario);
+    $('#lembrarSempre').prop('checked', lembrete.lembrarSempre);
+    atualizarOpcoes();
+}
+
+function atualizarOpcoes() {
+    $('#lembrarSempre').prop('disabled', !$('#ativo').is(':checked'));
 }
 
 async function atualizarAparelho() {
@@ -137,7 +144,11 @@ async function salvar() {
     limparAlertas('#alertas');
     definirBotaoCarregando($botao, true, 'Salvando...');
     try {
-        const retorno = await Lembrete_Salvar({ ativo: $('#ativo').is(':checked'), horario: horario.slice(0, 5) });
+        const retorno = await Lembrete_Salvar({
+            ativo: $('#ativo').is(':checked'),
+            horario: horario.slice(0, 5),
+            lembrarSempre: $('#lembrarSempre').is(':checked')
+        });
         lembrete = retorno.data;
         preencherFormulario();
         if (lembrete.ativo && lembrete.endpoints.length === 0) {

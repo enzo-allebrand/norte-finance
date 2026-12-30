@@ -1,5 +1,5 @@
 // Relatório do extrato: filtros (vindos do extrato pela query string ou atalhos de período), totais, gráfico
-// de barras por categoria, mês a mês e lista. Imprimir/PDF pelo navegador (CSS @media print) e CSV local.
+// de barras por categoria, mês a mês e lista. PDF e CSV montados no próprio aparelho.
 let relatorioAtual = null;
 const sequenciaRelatorios = criarSequenciaBuscas();
 
@@ -19,7 +19,7 @@ $(function () {
     $('#dataInicio, #dataFim').on('change', () => $('[data-periodo]').removeClass('active'));
     $('#btnGerar').on('click', gerar);
     $('#busca').on('keyup', evento => { if (evento.key === 'Enter') gerar(); });
-    $('#btnImprimir').on('click', () => window.print());
+    $('#btnPdf').on('click', abrirPdfRelatorio);
     $('#btnCsv').on('click', baixarCsv);
 
     carregarFiltros(qs.get('contaId'), qs.get('categoriaId'));
@@ -89,7 +89,7 @@ async function gerar() {
     }
     limparAlertas('#alertas');
     $('#carregando').oculto(false);
-    $('#btnGerar, #btnImprimir, #btnCsv').prop('disabled', true);
+    $('#btnGerar, #btnPdf, #btnCsv').prop('disabled', true);
 
     const filtro = filtroAtual();
     // Mantém a URL com os filtros (recarregar ou compartilhar o link reabre o mesmo relatório).
@@ -103,7 +103,7 @@ async function gerar() {
         }
         relatorioAtual = relatorio;
         renderizar(relatorioAtual);
-        $('#btnImprimir').prop('disabled', relatorioAtual.porDia.length === 0);
+        $('#btnPdf').prop('disabled', relatorioAtual.porDia.length === 0);
         $('#btnCsv').prop('disabled', relatorioAtual.quantidade === 0);
     } catch (erro) {
         if (sequenciaRelatorios.ehUltima(geracao)) {
@@ -226,7 +226,7 @@ function baixarCsv() {
     relatorioAtual.lancamentos.forEach(t => {
         const valor = (t.tipo === 'R' ? 1 : -1) * Number(t.valor);
         linhas.push([
-            formatarDataHora(t.dataTransacao),
+            formatarData(t.dataTransacao),
             textoCsv(t.descricao),
             t.tipo === 'R' ? 'Entrada' : 'Saída',
             textoCsv(t.categoriaDescricao),
@@ -238,13 +238,28 @@ function baixarCsv() {
     });
 
     // BOM para o Excel abrir os acentos certos.
-    const blob = new Blob(['﻿' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    const link = document.createElement('a');
+    salvarArquivo(new File(['﻿' + linhas.join('\r\n')], nomeArquivo('csv'), { type: 'text/csv' }));
+}
+
+function nomeArquivo(extensao) {
     const sufixo = [relatorioAtual.dataInicio, relatorioAtual.dataFim].filter(Boolean).map(d => formatarData(d).replace(/\//g, '-')).join('_a_') || 'completo';
-    link.href = URL.createObjectURL(blob);
-    link.download = `extrato-norte-${sufixo}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    return `extrato-norte-${sufixo}.${extensao}`;
+}
+
+/* ===== PDF ===== */
+
+async function abrirPdfRelatorio() {
+    const relatorio = relatorioAtual;
+    if (!relatorio) {
+        return;
+    }
+    const $botao = $('#btnPdf');
+    definirBotaoCarregando($botao, true, 'Gerando...');
+    try {
+        await abrirPdf(await gerarPdfRelatorio(relatorio, descreverFiltros(relatorio), nomeArquivo('pdf')));
+    } catch (erro) {
+        mostrarAlerta('#alertas', 'error', 'Não foi possível gerar o PDF. Confira a conexão e tente de novo.');
+    } finally {
+        definirBotaoCarregando($botao, false);
+    }
 }

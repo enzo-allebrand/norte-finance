@@ -17,6 +17,7 @@ public class ContaService : IContaService
     private readonly IRepositoryBase<Transacao> _transacaoRepository;
     private readonly IRepositoryBase<LancamentoFixo> _fixoRepository;
     private readonly ITransacaoService _transacaoService;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly ILogService _logService;
 
     public ContaService(
@@ -24,12 +25,14 @@ public class ContaService : IContaService
         IRepositoryBase<Transacao> transacaoRepository,
         IRepositoryBase<LancamentoFixo> fixoRepository,
         ITransacaoService transacaoService,
+        IUnitOfWork unitOfWork,
         ILogService logService)
     {
         _contaRepository = contaRepository;
         _transacaoRepository = transacaoRepository;
         _fixoRepository = fixoRepository;
         _transacaoService = transacaoService;
+        _unitOfWork = unitOfWork;
         _logService = logService;
     }
 
@@ -37,28 +40,52 @@ public class ContaService : IContaService
         => Listar(auth, _transacaoService.AgregarSaldos(auth.IdUsuario));
 
     public List<ContaSaldoDTO> Listar(AuthData auth, IReadOnlyCollection<SaldoAgregadoDTO> agregados)
-        => _contaRepository
+    {
+        var contas = _contaRepository
             .Query(x => x.UsuarioId == auth.IdUsuario)
             .OrderBy(x => x.Id)
             .AsEnumerable()
             .Select(conta => MontarSaldo(conta, agregados))
             .ToList();
 
+        if (contas.Any(x => x.Cofrinho))
+        {
+            var mes = CofrinhoService.IdentificadorRendimento(DateOnly.FromDateTime(DateTime.Today));
+            var rendimentos = _transacaoRepository
+                .Query(x => x.UsuarioId == auth.IdUsuario && x.IdentificadorBanco == mes)
+                .Select(x => new { x.ContaId, x.Valor })
+                .ToList();
+            foreach (var cofrinho in contas.Where(x => x.Cofrinho))
+            {
+                cofrinho.RendimentoMes = rendimentos.Where(x => x.ContaId == cofrinho.Id).Sum(x => x.Valor);
+            }
+        }
+        return contas;
+    }
+
     public ContaSaldoDTO Incluir(ContaRequestDTO request, AuthData auth, string? ip)
     {
+        if (request is { Cartao: true, Cofrinho: true })
+        {
+            throw new RegraNegocioException("Escolha um só tipo de conta.");
+        }
+
         var conta = new Conta
         {
             Descricao = ValidarDescricao(request.Descricao),
             // O que já se deve no cartão entra como despesa, para cair na fatura certa.
             SaldoInicial = request.Cartao ? 0m : ValidarSaldo(request.SaldoInicial ?? 0m),
             SaldoDesde = request.Cartao ? null : ValidarSaldoDesde(request.SaldoDesde),
-            Tipo = request.Cartao ? TipoConta.Cartao : TipoConta.Conta,
+            Tipo = request.Cartao ? TipoConta.Cartao : request.Cofrinho ? TipoConta.Cofrinho : TipoConta.Conta,
             UsuarioId = auth.IdUsuario,
             DataCriacao = DateTime.Now
         };
         AplicarCartao(conta, request);
-
-        _contaRepository.Insert(conta);
+        _unitOfWork.ExecuteExclusivo(auth.IdUsuario, () =>
+        {
+            AplicarCofrinho(conta, request, auth);
+            _contaRepository.Insert(conta);
+        });
 
         _logService.InsereLog(auth, $"Cadastrou a conta {conta.Id} ({conta.Descricao}).", ip,
             depois: JsonLog.Serializar(Resumo(conta)));
@@ -67,18 +94,26 @@ public class ContaService : IContaService
 
     public ContaSaldoDTO Alterar(int id, ContaRequestDTO request, AuthData auth, string? ip)
     {
-        var conta = BuscarDoUsuario(id, auth);
-        var antes = JsonLog.Serializar(Resumo(conta));
+        Conta conta = null!;
+        string? antes = null;
 
-        conta.Descricao = ValidarDescricao(request.Descricao);
-        AplicarCartao(conta, request);
-        if (request.SaldoInicial.HasValue && conta.Tipo != TipoConta.Cartao)
+        // Exclusivo: a rotina do cofrinho grava na mesma linha.
+        _unitOfWork.ExecuteExclusivo(auth.IdUsuario, () =>
         {
-            conta.SaldoInicial = ValidarSaldo(request.SaldoInicial.Value);
-            conta.SaldoDesde = ValidarSaldoDesde(request.SaldoDesde);
-        }
+            conta = BuscarDoUsuario(id, auth);
+            antes = JsonLog.Serializar(Resumo(conta));
 
-        _contaRepository.Update(conta);
+            conta.Descricao = ValidarDescricao(request.Descricao);
+            AplicarCartao(conta, request);
+            AplicarCofrinho(conta, request, auth);
+            if (request.SaldoInicial.HasValue && conta.Tipo != TipoConta.Cartao)
+            {
+                conta.SaldoInicial = ValidarSaldo(request.SaldoInicial.Value);
+                conta.SaldoDesde = ValidarSaldoDesde(request.SaldoDesde);
+            }
+
+            _contaRepository.Update(conta);
+        });
 
         _logService.InsereLog(auth, $"Alterou a conta {conta.Id} ({conta.Descricao}).", ip,
             antes: antes, depois: JsonLog.Serializar(Resumo(conta)));
@@ -127,7 +162,11 @@ public class ContaService : IContaService
             Limite = conta.Limite,
             LimiteDisponivel = conta.Limite + saldo,
             DiaFechamento = conta.DiaFechamento,
-            DiaVencimento = conta.DiaVencimento
+            DiaVencimento = conta.DiaVencimento,
+            Cofrinho = conta.Tipo == TipoConta.Cofrinho,
+            PercentualCdi = conta.PercentualCdi,
+            TrocoContaId = conta.TrocoContaId,
+            TrocoMultiplicador = conta.TrocoMultiplicador
         };
     }
 
@@ -137,7 +176,58 @@ public class ContaService : IContaService
            ?? throw new RegraNegocioException(MensagemNaoEncontrada);
 
     private static object Resumo(Conta conta)
-        => new { conta.Id, conta.Descricao, conta.SaldoInicial, conta.SaldoDesde, Tipo = conta.Tipo.ToString(), conta.Limite, conta.DiaFechamento, conta.DiaVencimento };
+        => new { conta.Id, conta.Descricao, conta.SaldoInicial, conta.SaldoDesde, Tipo = conta.Tipo.ToString(), conta.Limite, conta.DiaFechamento, conta.DiaVencimento, conta.PercentualCdi, conta.TrocoContaId, conta.TrocoMultiplicador };
+
+    // Dinheiro só entra e sai do cofrinho por transferência.
+    public static void RecusarCofrinho(Conta conta)
+    {
+        if (conta.Tipo == TipoConta.Cofrinho)
+        {
+            throw new RegraNegocioException("Cofrinho não recebe lançamento direto. Transfira o dinheiro entre ele e a conta.");
+        }
+    }
+
+    private void AplicarCofrinho(Conta conta, ContaRequestDTO request, AuthData auth)
+    {
+        if (conta.Tipo != TipoConta.Cofrinho)
+        {
+            return;
+        }
+
+        if (request.PercentualCdi is <= 0 or > 1000 || !Valores.TemAteDuasCasas(request.PercentualCdi ?? 0m))
+        {
+            throw new RegraNegocioException("Informe um percentual do CDI entre 0,01 e 1000.");
+        }
+
+        if (request.TrocoContaId is { } trocoContaId)
+        {
+            if (BuscarDoUsuario(trocoContaId, auth).Tipo != TipoConta.Conta)
+            {
+                throw new RegraNegocioException("O troco só pode vir de uma conta comum.");
+            }
+
+            if (request.TrocoMultiplicador is not (>= 1 and <= Troco.MaximoMultiplicador))
+            {
+                throw new RegraNegocioException($"Escolha guardar de 1 a {Troco.MaximoMultiplicador} vezes o troco.");
+            }
+
+            if (_contaRepository.Query(x => x.UsuarioId == auth.IdUsuario && x.TrocoContaId == trocoContaId && x.Id != conta.Id).Any())
+            {
+                throw new RegraNegocioException("Esta conta já guarda o troco em outro cofrinho.");
+            }
+        }
+
+        // Começa a render hoje: o que passou sem percentual não é lançado depois.
+        if (request.PercentualCdi is not null && conta.PercentualCdi is null)
+        {
+            conta.RendimentoAte = DateOnly.FromDateTime(DateTime.Today).AddDays(-1);
+            conta.RendimentoPendente = 0;
+        }
+
+        conta.PercentualCdi = request.PercentualCdi;
+        conta.TrocoContaId = request.TrocoContaId;
+        conta.TrocoMultiplicador = request.TrocoContaId is null ? null : request.TrocoMultiplicador;
+    }
 
     private static void AplicarCartao(Conta conta, ContaRequestDTO request)
     {

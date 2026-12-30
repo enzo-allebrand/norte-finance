@@ -14,7 +14,9 @@ const formLancamento = {
     contaEscolhida: false,
     categoriaEscolhida: false,
     // "Salvar e adicionar outro": quantos já foram gravados com o modal aberto.
-    registrados: 0
+    registrados: 0,
+    // Fora da tela: mantém a ordem do dia no extrato.
+    hora: ''
 };
 
 // aoSalvar(retorno): async, depois de gravar (vários em sequência = uma vez só, ao fechar).
@@ -86,7 +88,7 @@ function htmlLinkEditarTransferencia(transferenciaId) {
     return `<a href="/transferencia?id=${encodeURIComponent(transferenciaId)}" class="row-icon-btn" title="Editar transferência" aria-label="Editar transferência">${ICONES.editar}</a>`;
 }
 
-// quando: data/hora já formatada (o extrato mostra a data; a agenda, só a hora).
+// quando: data já formatada (a agenda não passa: o dia está no título).
 function htmlLinhaLancamento(t, quando) {
     const editando = formLancamento.editandoId === t.id && !$('#modalLancamento').prop('hidden');
 
@@ -97,7 +99,7 @@ function htmlLinhaLancamento(t, quando) {
         etiquetas: (t.transferenciaId ? '<span class="badge badge-transfer">Transferência</span>' : '')
             + (t.lancamentoFixoId ? '<span class="badge badge-fixo" title="Gerado por um lançamento fixo">Fixo</span>' : '')
             + htmlEtiquetaParcela(t),
-        meta: `${quando} · ${t.categoriaDescricao} · ${t.contaDescricao}`,
+        meta: [quando, t.categoriaDescricao, t.contaDescricao].filter(Boolean).join(' · '),
         valor: valorComSinal(t.tipo, t.valor),
         classeValor: classeDoTipo(t.tipo),
         acoes: (podeRepetir(t) ? htmlBotaoRepetir(t.id) : '')
@@ -148,6 +150,8 @@ function repetirLancamento(t, contas, categorias) {
 // transacao null = novo; iniciais (só no novo): { contaId, categoriaId, data ("aaaa-mm-dd"), tipo, valor, descricao,
 // semGastos: { texto, aoClicar } (botão que fecha o formulário sem lançar nada) }.
 function abrirFormLancamento(transacao, contas, categorias, iniciais = {}) {
+    // O rendimento do cofrinho pode ser corrigido, sem mudar de conta.
+    contas = contas.filter(c => !c.cofrinho || (transacao && c.id === transacao.contaId));
     formLancamento.contas = contas;
     formLancamento.categorias = categorias;
     formLancamento.editandoId = transacao ? transacao.id : null;
@@ -171,7 +175,8 @@ function abrirFormLancamento(transacao, contas, categorias, iniciais = {}) {
     });
 
     $('#contaId').html(htmlOpcoesContasComSaldo(contas));
-    const contaId = transacao ? transacao.contaId : (iniciais.contaId || (contas[0] && contas[0].id));
+    const inicial = contas.find(c => String(c.id) === String(iniciais.contaId)) || contas[0];
+    const contaId = transacao ? transacao.contaId : inicial && inicial.id;
     if (contaId) {
         $('#contaId').val(String(contaId));
     }
@@ -180,7 +185,7 @@ function abrirFormLancamento(transacao, contas, categorias, iniciais = {}) {
     $('#valor').val(transacao ? transacao.valor : iniciais.valor ?? '');
     $('#descricao').val(transacao ? transacao.descricao : iniciais.descricao || '');
     $('#dataTransacao').val((!transacao && iniciais.data) || quando.slice(0, 10));
-    $('#horaTransacao').val(quando.slice(11, 16));
+    formLancamento.hora = quando.slice(11, 16);
     $('#parcelas').val(1);
 
     $('#categoriaId').empty();
@@ -246,7 +251,7 @@ async function salvarLancamento(adicionarOutro) {
         descricao,
         valor,
         tipo: formLancamento.tipo,
-        dataTransacao: dataHoraParaApi($('#dataTransacao').val(), $('#horaTransacao').val()),
+        dataTransacao: dataHoraParaApi($('#dataTransacao').val(), formLancamento.hora),
         contaId,
         categoriaId,
         parcelas: $('#campoParcelas').prop('hidden') ? null : numeroOuNulo($('#parcelas').val())
@@ -293,7 +298,7 @@ function prepararProximoLancamento() {
 
 // recarregar(retorno): async, depois de excluir (retorno sem mensagem: quem avisa é o "Desfazer") e de desfazer.
 function confirmarExclusaoLancamento(t, recarregar) {
-    let mensagem = `Tem certeza que deseja excluir o lançamento "${t.descricao}" no valor de ${formatarMoeda(t.valor)}?`;
+    let mensagem = `Tem certeza que deseja excluir o lançamento "${t.descricao}" no valor de ${formatarMoeda(t.valor)}?${t.temTroco ? ' O troco guardado no cofrinho volta para a conta.' : ''}`;
     if (t.transferenciaId) {
         mensagem = `O lançamento "${t.descricao}" faz parte de uma transferência entre contas. Ao excluir, tanto a saída quanto a entrada correspondentes serão removidas.`;
     } else if (t.parcela) {

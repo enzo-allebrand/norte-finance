@@ -1,0 +1,24 @@
+@* Regra de categoria automática (js/core/regras-categoria.js). Usado em Categorias e na importação. *@
+<div class="modal-backdrop sheet-backdrop" id="modalRegra" role="dialog" aria-modal="true" aria-labelledby="tituloModalRegra" hidden>
+    <div class="modal-dialog" tabindex="-1">
+        <partial name="_ModalTopo" model='("tituloModalRegra", "Nova regra")' />
+
+        <div id="alertasRegra"></div>
+
+        <form id="formRegra" class="form-stack" novalidate>
+            <label class="field">
+                <span>Descrição contém</span>
+                <input type="text" id="regraTexto" maxlength="100" required autocomplete="off" placeholder="Ex.: uber" />
+                <span class="field-hint">Só o trecho que se repete. Maiúsculas e acentos não importam.</span>
+            </label>
+            <label class="field">
+                <span>Categoria</span>
+                <select id="regraCategoriaId" required></select>
+            </label>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" data-fechar-modal>Cancelar</button>
+                <button type="submit" class="btn btn-primary">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>

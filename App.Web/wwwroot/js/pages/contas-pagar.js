@@ -37,7 +37,7 @@ async function carregar() {
         if (!sequenciaContasPagar.ehUltima(busca)) {
             return;
         }
-        Object.assign(estadoContas, { itens, contas, categorias });
+        Object.assign(estadoContas, { itens, contas: contasSemCofrinho(contas), categorias });
         $('#btnNova').prop('disabled', false);
         renderizar();
     } catch (erro) {

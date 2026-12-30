@@ -21,6 +21,7 @@ public class ImportacaoService : IImportacaoService
     private readonly IRepositoryBase<Conta> _contaRepository;
     private readonly IRepositoryBase<Categoria> _categoriaRepository;
     private readonly ITransacaoService _transacaoService;
+    private readonly IRegraCategoriaService _regraCategoriaService;
     private readonly IReadOnlyList<ILeitorExtrato> _leitores;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogService _logService;
@@ -30,6 +31,7 @@ public class ImportacaoService : IImportacaoService
         IRepositoryBase<Conta> contaRepository,
         IRepositoryBase<Categoria> categoriaRepository,
         ITransacaoService transacaoService,
+        IRegraCategoriaService regraCategoriaService,
         IEnumerable<ILeitorExtrato> leitores,
         IUnitOfWork unitOfWork,
         ILogService logService)
@@ -38,6 +40,7 @@ public class ImportacaoService : IImportacaoService
         _contaRepository = contaRepository;
         _categoriaRepository = categoriaRepository;
         _transacaoService = transacaoService;
+        _regraCategoriaService = regraCategoriaService;
         _leitores = leitores.ToList();
         _unitOfWork = unitOfWork;
         _logService = logService;
@@ -88,7 +91,7 @@ public class ImportacaoService : IImportacaoService
             analise.Itens.ForEach(x => x.Tipo = x.Tipo == "R" ? "D" : "R");
         }
 
-        SugerirCategorias(analise.Itens, auth);
+        _regraCategoriaService.Categorizar(analise.Itens, auth);
         MarcarDuplicados(analise.Itens, conta.Id, auth);
         return analise;
     }
@@ -122,7 +125,7 @@ public class ImportacaoService : IImportacaoService
                     // Dinheiro só sai da conta e entra no cartão.
                     var outra = contas.GetValueOrDefault(outraContaId) ?? throw new RegraNegocioException(ContaService.MensagemNaoEncontrada);
                     var (paga, cartao) = tipo == TipoTransacao.Despesa ? (conta, outra) : (outra, conta);
-                    if (paga.Tipo == TipoConta.Cartao || cartao.Tipo != TipoConta.Cartao)
+                    if (paga.Tipo != TipoConta.Conta || cartao.Tipo != TipoConta.Cartao)
                     {
                         throw new RegraNegocioException($"\"{Texto.Limitar(descricao, 60)}\" não pode ser pagamento de fatura.");
                     }
@@ -191,17 +194,6 @@ public class ImportacaoService : IImportacaoService
             DataCriacao = x.DataCriacao
         };
 
-    private void SugerirCategorias(List<ImportacaoItemDTO> itens, AuthData auth)
-    {
-        var usadas = _transacaoService.Sugestoes(auth)
-            .GroupBy(x => (x.Tipo, LeituraExtrato.Normalizar(x.Descricao)))
-            .ToDictionary(g => g.Key, g => g.First().CategoriaId);
-        foreach (var item in itens)
-        {
-            item.CategoriaId = usadas.TryGetValue((item.Tipo, LeituraExtrato.Normalizar(item.Descricao)), out var categoria) ? categoria : null;
-        }
-    }
-
     // Cada lançamento existente explica no máximo um item: duas compras iguais no arquivo e uma no extrato = uma nova.
     private void MarcarDuplicados(List<ImportacaoItemDTO> itens, int contaId, AuthData auth)
     {
@@ -269,6 +261,10 @@ public class ImportacaoService : IImportacaoService
     }
 
     private Conta BuscarConta(int? id, AuthData auth)
-        => _contaRepository.Query(x => x.Id == id && x.UsuarioId == auth.IdUsuario).FirstOrDefault()
-           ?? throw new RegraNegocioException(ContaService.MensagemNaoEncontrada);
+    {
+        var conta = _contaRepository.Query(x => x.Id == id && x.UsuarioId == auth.IdUsuario).FirstOrDefault()
+                    ?? throw new RegraNegocioException(ContaService.MensagemNaoEncontrada);
+        ContaService.RecusarCofrinho(conta);
+        return conta;
+    }
 }

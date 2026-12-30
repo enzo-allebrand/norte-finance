@@ -44,9 +44,10 @@
         <div id="alertasModal"></div>
 
         <form id="formConta" class="form-stack" novalidate>
-            <div class="segmented" id="tipoConta" role="radiogroup" aria-label="Tipo da conta">
-                <button type="button" data-cartao="nao" role="radio">Conta</button>
-                <button type="button" data-cartao="sim" role="radio">Cartão de crédito</button>
+            <div class="segmented segmented-3" id="tipoConta" role="radiogroup" aria-label="Tipo da conta">
+                <button type="button" data-tipo-conta="conta" role="radio">Conta</button>
+                <button type="button" data-tipo-conta="cartao" role="radio">Cartão</button>
+                <button type="button" data-tipo-conta="cofrinho" role="radio">Cofrinho</button>
             </div>
 
             <label class="field">
@@ -64,6 +65,25 @@
                     <input type="date" id="saldoDesde" />
                     <span class="field-hint">Lançamentos antes desta data ficam no histórico e não mudam o saldo; a partir dela, mudam. Em branco, todos mudam.</span>
                 </label>
+            </div>
+
+            <div class="form-stack" id="camposCofrinho" hidden>
+                <label class="field">
+                    <span>Rendimento (% do CDI)</span>
+                    <input type="number" id="percentualCdi" min="0.01" max="1000" step="0.01" inputmode="decimal" placeholder="Em branco, não rende" />
+                    <span class="field-hint">Rende por dia útil, com a taxa do Banco Central. Valor bruto: imposto de renda e IOF não são descontados.</span>
+                </label>
+                <div class="form-row-2">
+                    <label class="field">
+                        <span>Guardar o troco de</span>
+                        <select id="trocoContaId"></select>
+                    </label>
+                    <label class="field" id="campoMultiplicador">
+                        <span>Quanto guardar</span>
+                        <select id="trocoMultiplicador"></select>
+                    </label>
+                </div>
+                <p class="field-hint" id="dicaTroco"></p>
             </div>
 
             <div class="form-stack" id="camposCartao" hidden>
@@ -87,6 +107,24 @@
             <div class="form-actions">
                 <button type="button" class="btn btn-secondary" data-fechar-modal>Cancelar</button>
                 <button type="submit" class="btn btn-primary" id="btnSalvar">Cadastrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-backdrop sheet-backdrop" id="modalAjuste" role="dialog" aria-modal="true" aria-labelledby="tituloModalAjuste" hidden>
+    <div class="modal-dialog" tabindex="-1">
+        <partial name="_ModalTopo" model='("tituloModalAjuste", "Ajustar saldo")' />
+        <div id="alertasAjuste"></div>
+        <form id="formAjuste" class="form-stack" novalidate>
+            <label class="field">
+                <span>Saldo que o banco mostra (R$)</span>
+                <input type="text" data-moeda class="input-amount num" id="saldoReal" required placeholder="0,00" inputmode="numeric" autocomplete="off" />
+                <span class="field-hint">A diferença entra no extrato como "Ajuste de saldo".</span>
+            </label>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" data-fechar-modal>Cancelar</button>
+                <button type="submit" class="btn btn-primary">Ajustar</button>
             </div>
         </form>
     </div>

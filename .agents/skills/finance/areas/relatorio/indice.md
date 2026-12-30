@@ -13,7 +13,12 @@
 - **Por dia** inclui os dias marcados "Não tive gastos". Com filtro de conta, categoria, tipo ou busca, eles não
   aparecem: a marca vale para o dia inteiro.
 - Previstos da agenda não entram: só o que foi lançado.
-- PDF é a impressão do navegador (`@media print`); CSV sai com `;`, vírgula decimal e BOM, só com lançamentos.
+- **PDF** é montado no aparelho (`core/pdf-relatorio.js`, jsPDF) e aberto em `core/visualizador-pdf.js` (pdf.js), com Salvar e
+  Compartilhar. As bibliotecas ficam em `wwwroot/lib` e só são baixadas no primeiro uso. No app da Tela de Início do iPhone,
+  `window.print()` e download não funcionam: `salvarArquivo` (`functions.js`) abre o painel de compartilhar. Vale para o CSV.
+- A fonte do PDF só tem alfabeto latino: `textoPdf` retira emoji e troca travessões.
+- `pdf.min.js` e `pdf.worker.min.js` são os `.mjs` da pasta `legacy` renomeados, para o servidor entregar como JavaScript.
+- CSV sai com `;`, vírgula decimal e BOM, só com lançamentos.
 
 ## Painel — regras
 

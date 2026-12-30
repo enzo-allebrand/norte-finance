@@ -1,6 +1,7 @@
 using App.Application.Services;
 using App.Domain.DTO;
 using App.Domain.Entities;
+using App.Domain.Enums;
 using App.Domain.Exceptions;
 using App.Domain.Interfaces.Application;
 using App.Domain.Interfaces.Infrastructure;
@@ -21,13 +22,14 @@ public class LembreteServiceTests
     private readonly IPushSender _push = Substitute.For<IPushSender>();
     private readonly ILogErroService _logErro = Substitute.For<ILogErroService>();
     private readonly RepositorioFake<ContaPagar> _contasPagar = new();
+    private readonly Cenario _cenario = new();
     private readonly LembreteService _service;
 
     public LembreteServiceTests()
     {
         _push.Configurado.Returns(true);
         Responder(ResultadoPush.Enviado);
-        _service = new LembreteService(_configuracoes, _inscricoes, _dias, _contasPagar, _push, MockHelper.CriarUnitOfWork(),
+        _service = new LembreteService(_configuracoes, _inscricoes, _dias, _contasPagar, _cenario.Transacoes, _push, MockHelper.CriarUnitOfWork(),
             Substitute.For<ILogService>(), _logErro);
     }
 
@@ -85,7 +87,8 @@ public class LembreteServiceTests
     public async Task EnviarPendentes_DiaMarcadoSemGastos_SoNaoEnviaParaQuemMarcou()
     {
         Configurar();
-        Configurar(Cenario.OutroUsuario);
+        _configuracoes.Dados[0].LembrarSempre = false;
+        Configurar(Cenario.OutroUsuario).LembrarSempre = false;
         _dias.Dados.Add(new DiaSemGasto { Id = 1, UsuarioId = Cenario.Usuario, Data = DateOnly.FromDateTime(Noite) });
 
         Assert.Equal(1, await _service.EnviarPendentes(Noite, Token));
@@ -224,5 +227,83 @@ public class LembreteServiceTests
         _service.Salvar(new LembreteRequestDTO { Ativo = true, Horario = "23:59" }, MockHelper.Auth(), null);
 
         Assert.Null(Assert.Single(_configuracoes.Dados).UltimoEnvio);
+    }
+
+    private NotificacaoPush? Enviada()
+        => _push.ReceivedCalls().Where(x => x.GetMethodInfo().Name == nameof(IPushSender.Enviar)).Select(x => (NotificacaoPush)x.GetArguments()[1]!).SingleOrDefault();
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task EnviarPendentes_DiaRegistrado_SoLembraComAOpcaoLigada(bool sempre, bool pelaMarca)
+    {
+        Configurar().LembrarSempre = sempre;
+        if (pelaMarca)
+        {
+            _dias.Dados.Add(new DiaSemGasto { Id = 1, UsuarioId = Cenario.Usuario, Data = DateOnly.FromDateTime(Noite) });
+        }
+        else
+        {
+            _cenario.Lancar(1, _cenario.Corrente, _cenario.Mercado, TipoTransacao.Despesa, 5m, Noite);
+        }
+
+        Assert.Equal(sempre ? 1 : 0, await _service.EnviarPendentes(Noite, Token));
+        Assert.Equal(sempre ? "Registrou todos os lançamentos de hoje?" : null, Enviada()?.Titulo);
+        Assert.Null(Enviada()?.UrlSemGastos);
+    }
+
+    [Fact]
+    public async Task EnviarPendentes_OpcaoDesligada_FixoTransferenciaEOutroDiaNaoContam()
+    {
+        Configurar().LembrarSempre = false;
+        _cenario.Lancar(1, _cenario.Corrente, _cenario.Mercado, TipoTransacao.Despesa, 5m, Noite);
+        _cenario.Lancar(2, _cenario.Corrente, _cenario.Mercado, TipoTransacao.Despesa, 5m, Noite);
+        _cenario.Lancar(3, _cenario.Corrente, _cenario.Mercado, TipoTransacao.Despesa, 5m, Noite.AddDays(-1));
+        _cenario.Transacoes.Dados[0].LancamentoFixoId = 1;
+        _cenario.Transacoes.Dados[1].TransferenciaId = Guid.NewGuid();
+
+        await _service.EnviarPendentes(Noite, Token);
+        Assert.Equal("Como foram os gastos de hoje?", Enviada()?.Titulo);
+    }
+
+    [Fact]
+    public async Task EnviarPendentes_OpcaoDesligadaEDiaRegistrado_AindaAvisaContaAPagar()
+    {
+        Configurar().LembrarSempre = false;
+        _cenario.Lancar(1, _cenario.Corrente, _cenario.Mercado, TipoTransacao.Despesa, 5m, Noite);
+        _contasPagar.Dados.Add(new ContaPagar { Id = 1, Descricao = "Luz", UsuarioId = Cenario.Usuario, Vencimento = DateOnly.FromDateTime(Noite).AddDays(3) });
+
+        await _service.EnviarPendentes(Noite, Token);
+        Assert.Equal("Contas a pagar", Enviada()?.Titulo);
+    }
+
+    [Fact]
+    public void Salvar_GuardaAOpcaoDeLembrarSempre()
+    {
+        Assert.True(_service.Obter(MockHelper.Auth()).LembrarSempre);
+        Assert.False(_service.Salvar(new LembreteRequestDTO { Ativo = true, Horario = "20:00", LembrarSempre = false }, MockHelper.Auth(), null).LembrarSempre);
+        Assert.False(_service.Obter(MockHelper.Auth()).LembrarSempre);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    [InlineData(3, true)]
+    [InlineData(4, false)]
+    [InlineData(5, true)]
+    [InlineData(6, false)]
+    [InlineData(-1, true)]
+    public async Task EnviarPendentes_ContaAPagar_AvisaFaltando5_3_1(int dias, bool avisa)
+    {
+        Configurar();
+        _contasPagar.Dados.Add(new ContaPagar { Id = 1, Descricao = "Luz", UsuarioId = Cenario.Usuario, Vencimento = DateOnly.FromDateTime(Noite).AddDays(dias) });
+
+        await _service.EnviarPendentes(Noite, Token);
+
+        var notificacao = (NotificacaoPush)_push.ReceivedCalls().Single(x => x.GetMethodInfo().Name == nameof(IPushSender.Enviar)).GetArguments()[1]!;
+        Assert.Equal(avisa, notificacao.ToString().Contains("Contas a pagar"));
     }
 }

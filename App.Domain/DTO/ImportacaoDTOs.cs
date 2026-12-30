@@ -50,8 +50,9 @@ public class ImportacaoItemDTO
     // O que mais o banco informa (tipo do movimento, forma de pagamento). Só para a conferência: não é gravado.
     public string? Detalhe { get; set; }
 
-    // Última categoria usada com a mesma descrição.
+    // Vem de uma regra, da última usada com a mesma descrição ou da categoria padrão (CategoriaPadrao).
     public int? CategoriaId { get; set; }
+    public bool CategoriaPadrao { get; set; }
 
     // Pagamento de fatura, no lugar da categoria: a outra ponta (a conta que pagou ou o cartão pago).
     public int? TransferenciaContaId { get; set; }

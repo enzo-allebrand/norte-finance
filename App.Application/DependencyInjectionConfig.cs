@@ -31,6 +31,8 @@ public static class DependencyInjectionConfig
         services.AddTransient<IPainelService, PainelService>();
         services.AddTransient<IEstimativaService, EstimativaService>();
         services.AddTransient<IImportacaoService, ImportacaoService>();
+        services.AddTransient<IRegraCategoriaService, RegraCategoriaService>();
+        services.AddTransient<ICofrinhoService, CofrinhoService>();
 
         // Leitores de extrato: um por banco (a tela de importação lista os registrados).
         services.AddSingleton<ILeitorExtrato, LeitorExtratoPadrao>();

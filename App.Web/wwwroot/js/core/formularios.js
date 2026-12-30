@@ -52,6 +52,11 @@ function contasSemCartao(contas) {
     return contas.filter(c => !c.cartao);
 }
 
+// Contas que recebem lançamento (o cofrinho só recebe e devolve dinheiro por transferência).
+function contasSemCofrinho(contas) {
+    return contas.filter(c => !c.cofrinho);
+}
+
 /* ===== Gravação e exclusão ===== */
 
 // gravar(): chama a API. aoSalvar(retorno): depois de fechar o modal. erro: texto se a API não mandar mensagem.

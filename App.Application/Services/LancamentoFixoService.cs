@@ -275,6 +275,7 @@ public class LancamentoFixoService : ILancamentoFixoService
 
         var conta = _contaRepository.Query(x => x.Id == request.ContaId.Value && x.UsuarioId == auth.IdUsuario).FirstOrDefault()
                     ?? throw new RegraNegocioException(ContaService.MensagemNaoEncontrada);
+        ContaService.RecusarCofrinho(conta);
         var categoria = _categoriaRepository.Query(x => x.Id == request.CategoriaId.Value && x.UsuarioId == auth.IdUsuario).FirstOrDefault()
                         ?? throw new RegraNegocioException(CategoriaService.MensagemNaoEncontrada);
 
